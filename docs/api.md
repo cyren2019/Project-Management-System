@@ -33,7 +33,7 @@
 | POST | `/projects/{id}/archive` | OWNER/全局管理员 |
 | POST | `/projects/{id}/transfer-owner` | OWNER/全局管理员 |
 
-筛选参数：`keyword`（search_text ILIKE）、`type`、`status`、`filterFrom`、`filterTo`、`page`、`size`、`includeArchived`。
+筛选参数：`keyword`（search_text ILIKE）、`type`、`status`、`filterFrom`、`filterTo`、`page`、`size`（默认 50，上限 200）、`includeArchived`。
 
 成员：
 
@@ -61,7 +61,7 @@
 
 - `POST /milestones/{id}/attachments`（multipart `file`）：节点负责人/管理者
 - `GET /attachments/{id}/download`：可读，后端流式返回
-- `DELETE /attachments/{id}`：管理者/上传者
+- `DELETE /attachments/{id}`：管理者/节点负责人/上传者
 
 限制：单文件 50MB；扩展名与 Tika 真实类型双重白名单（pdf/doc/docx/xls/xlsx/ppt/pptx/png/jpg/jpeg/txt/md/zip）。
 
@@ -69,7 +69,7 @@
 
 `GET /timeline?from=YYYY-MM-DD&to=YYYY-MM-DD&keyword=&type=&status=&filterFrom=&filterTo=`
 
-返回 `rows[].project` 与 `rows[].milestones`，仅含视野内节点；上限 200 项目/2000 节点，`truncated` 标记截断。
+返回 `rows[].project` 与 `rows[].milestones`，仅含视野内节点；上限 200 项目/2000 节点，`truncated` 标记截断。视野跨度上限 1100 天，超出返回 400。
 
 ## 通知
 
@@ -82,7 +82,7 @@
 
 ## 看板
 
-`GET /dashboard/summary` 返回项目总数、进行中、已完成、逾期节点、7/30 天到期、项目进度 Top20、逾期节点 Top50。
+`GET /dashboard/summary` 返回项目总数、进行中、已完成、`statusCounts`（按状态分布）、逾期节点、7/30 天到期、项目进度 Top20、逾期节点 Top50。逾期与到期节点的统计不计入已完成、已终止、已归档项目。
 
 ## 后台（仅 SYS_ADMIN）
 

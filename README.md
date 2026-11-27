@@ -7,7 +7,7 @@
 - 后端：Java 21、Spring Boot 3.3、Spring Security（Cookie Session + CSRF）、MyBatis-Plus、Flyway、PostgreSQL 16、Redis 7
 - 前端：Vue 3 + TypeScript、Element Plus、Pinia、Vue Router、Vite、dayjs
 - 存储：任意 S3 兼容对象存储（默认 MinIO SDK），或本地文件系统（单机模式）
-- 备份：`pg_dump` + `rclone` 同步 S3 附件（本地模式使用卷打包）
+- 备份：`pg_dump` + `rclone` 同步 S3 附件；`STORAGE_TYPE=local` 时备份脚本只导出数据库，附件需按运维手册手动打包卷
 - 部署：Docker Compose + Nginx（TLS、SPA 静态资源、`/api` 反向代理）
 
 ## 目录结构

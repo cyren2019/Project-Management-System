@@ -109,15 +109,22 @@ docker run --rm -v pms_attachmentdata:/data -v "$PWD:/out" alpine \
 # 1. 停止后端，避免写入
 docker compose -f deploy/docker-compose.prod.yml stop backend
 
-# 2. 恢复数据库与对象存储
+# 2. 恢复数据库与对象存储（backup 服务声明了 profile，必须显式启用）
 docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env \
-  run --rm backup /usr/local/bin/restore.sh /backups/<timestamp>
+  --profile backup run --rm backup /usr/local/bin/restore.sh /backups/<timestamp>
 
 # 3. 启动
 docker compose -f deploy/docker-compose.prod.yml start backend
 ```
 
 恢复脚本使用 `pg_restore --clean --if-exists`，会覆盖当前数据，务必确认。
+
+本地附件模式（`STORAGE_TYPE=local`）的附件不在上述恢复范围内，需要单独还原卷：
+
+```bash
+docker run --rm -v pms_attachmentdata:/data -v "$PWD:/out" alpine \
+  sh -c 'rm -rf /data/* && tar xzf /out/attachments-<日期>.tar.gz -C /data'
+```
 
 ## 6. 健康检查与日志
 
