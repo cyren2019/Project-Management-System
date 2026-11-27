@@ -92,21 +92,13 @@
                 </el-col>
                 <el-col :span="12">
                   <el-form-item label="负责人">
-                    <el-select
+                    <UserSelect
                       v-model="form.ownerId"
-                      filterable
                       clearable
                       :disabled="!detail.permissions.canEdit"
+                      :initial="currentOwner"
                       placeholder="默认项目负责人"
-                      style="width: 100%"
-                    >
-                      <el-option
-                        v-for="user in users"
-                        :key="user.id"
-                        :label="user.displayName"
-                        :value="user.id"
-                      />
-                    </el-select>
+                    />
                   </el-form-item>
                 </el-col>
                 <el-col :span="12">
@@ -238,7 +230,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close, Document } from '@element-plus/icons-vue'
 import { milestoneApi } from '@/api/milestones'
 import { attachmentApi } from '@/api/attachments'
-import { userApi } from '@/api/users'
+import UserSelect from '@/components/common/UserSelect.vue'
 import { ApiError, errorMessage } from '@/api/http'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
@@ -246,7 +238,7 @@ import {
   MILESTONE_STATUS_LABELS,
   MILESTONE_STATUS_TAG
 } from '@/constants'
-import type { AttachmentItem, MilestoneStatus, UserLookupItem } from '@/types'
+import type { AttachmentItem, MilestoneStatus } from '@/types'
 
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
@@ -256,7 +248,6 @@ const saving = ref(false)
 const uploading = ref(false)
 const uploadProgress = ref(0)
 const fileInput = ref<HTMLInputElement | null>(null)
-const users = ref<UserLookupItem[]>([])
 
 const form = reactive({
   name: '',
@@ -279,6 +270,11 @@ const visible = computed({
 })
 
 const detail = computed(() => workspace.milestoneDetail)
+
+const currentOwner = computed(() => {
+  const owner = detail.value?.owner
+  return owner ? { id: owner.id, displayName: owner.displayName } : null
+})
 
 function resetForm() {
   const current = detail.value
@@ -304,9 +300,6 @@ watch(() => workspace.drawer, (kind) => {
   if (kind === 'milestone') {
     resetForm()
     void dictionaries.load()
-    void userApi.lookup().then((list) => {
-      users.value = list
-    }).catch(() => undefined)
   }
 })
 

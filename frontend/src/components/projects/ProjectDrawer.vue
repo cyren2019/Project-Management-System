@@ -123,20 +123,13 @@
           </div>
 
           <div v-if="detail.permissions.canManageMembers" class="add-member">
-            <el-select
+            <UserSelect
               v-model="newMemberId"
-              filterable
               size="small"
+              :exclude-ids="memberUserIds"
               placeholder="选择用户"
               class="new-user"
-            >
-              <el-option
-                v-for="user in memberCandidates"
-                :key="user.id"
-                :label="user.displayName"
-                :value="user.id"
-              />
-            </el-select>
+            />
             <el-select v-model="newMemberRole" size="small" class="new-role">
               <el-option
                 v-for="role in PROJECT_ROLE_OPTIONS"
@@ -194,14 +187,11 @@
 
         <el-dialog v-model="transferVisible" title="转让负责人" width="420px" append-to-body>
           <p class="transfer-hint">转让后原负责人将变为「管理者」。</p>
-          <el-select v-model="transferUserId" filterable placeholder="选择新负责人" style="width: 100%">
-            <el-option
-              v-for="user in transferCandidates"
-              :key="user.id"
-              :label="user.displayName"
-              :value="user.id"
-            />
-          </el-select>
+          <UserSelect
+            v-model="transferUserId"
+            :exclude-ids="ownerExcludeIds"
+            placeholder="选择新负责人"
+          />
           <template #footer>
             <el-button @click="transferVisible = false">取消</el-button>
             <el-button type="primary" :disabled="transferUserId == null" @click="transferOwner">
@@ -222,10 +212,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import { projectApi } from '@/api/projects'
 import { templateApi } from '@/api/templates'
-import { userApi } from '@/api/users'
 import { ApiError, errorMessage } from '@/api/http'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
+import UserSelect from '@/components/common/UserSelect.vue'
 import {
   MILESTONE_STATUS_LABELS,
   MILESTONE_STATUS_TAG,
@@ -234,17 +224,11 @@ import {
   PROJECT_STATUS_LABELS,
   PROJECT_STATUS_TAG
 } from '@/constants'
-import type {
-  ProjectMember,
-  ProjectRole,
-  Template,
-  UserLookupItem
-} from '@/types'
+import type { ProjectMember, ProjectRole, Template } from '@/types'
 
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
 
-const users = ref<UserLookupItem[]>([])
 const templates = ref<Template[]>([])
 const newMemberId = ref<number | null>(null)
 const newMemberRole = ref<ProjectRole>('MEMBER')
@@ -266,13 +250,12 @@ const allRoleOptions = [
   ...PROJECT_ROLE_OPTIONS
 ]
 
-const memberCandidates = computed(() => {
-  const existing = new Set(detail.value?.members.map((member) => member.userId) ?? [])
-  return users.value.filter((user) => !existing.has(user.id))
-})
+const memberUserIds = computed(() => detail.value?.members.map((member) => member.userId) ?? [])
 
-const transferCandidates = computed(() =>
-  users.value.filter((user) => user.id !== detail.value?.owner?.id))
+const ownerExcludeIds = computed(() => {
+  const ownerId = detail.value?.owner?.id
+  return ownerId == null ? [] : [ownerId]
+})
 
 const customFieldRows = computed(() => {
   if (!detail.value) {
@@ -315,12 +298,7 @@ function formatDateTime(value?: string | null) {
 
 async function loadOptions() {
   try {
-    const [userList, templateList] = await Promise.all([
-      userApi.lookup(),
-      templateApi.published()
-    ])
-    users.value = userList
-    templates.value = templateList
+    templates.value = await templateApi.published()
   } catch {
     // options are non-critical for viewing
   }

@@ -36,19 +36,7 @@
 
         <el-col :span="12">
           <el-form-item label="负责人" prop="ownerId">
-            <el-select
-              v-model="form.ownerId"
-              filterable
-              placeholder="请选择负责人"
-              style="width: 100%"
-            >
-              <el-option
-                v-for="user in users"
-                :key="user.id"
-                :label="user.displayName"
-                :value="user.id"
-              />
-            </el-select>
+            <UserSelect v-model="form.ownerId" :initial="initialOwner" placeholder="请选择负责人" />
           </el-form-item>
         </el-col>
 
@@ -191,20 +179,11 @@
                   :value="option"
                 />
               </el-select>
-              <el-select
+              <UserSelect
                 v-else-if="field.fieldType === 'USER'"
                 v-model="form.customValues[field.fieldKey]"
-                filterable
                 clearable
-                style="width: 100%"
-              >
-                <el-option
-                  v-for="user in users"
-                  :key="user.id"
-                  :label="user.displayName"
-                  :value="user.id"
-                />
-              </el-select>
+              />
               <div v-if="field.helpText" class="field-help">{{ field.helpText }}</div>
             </el-form-item>
           </el-col>
@@ -226,20 +205,19 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { projectApi } from '@/api/projects'
 import { templateApi } from '@/api/templates'
-import { userApi } from '@/api/users'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage, ApiError } from '@/api/http'
 import { addDays, parseDate, todayString } from '@/utils/date'
 import { PROJECT_STATUS_OPTIONS } from '@/constants'
+import UserSelect from '@/components/common/UserSelect.vue'
 import type {
   ProjectDetail,
   ProjectStatus,
   ProjectVisibility,
   Template,
-  TemplateField,
-  UserLookupItem
+  TemplateField
 } from '@/types'
 
 const workspace = useWorkspaceStore()
@@ -248,8 +226,18 @@ const auth = useAuthStore()
 
 const formRef = ref<FormInstance>()
 const templates = ref<Template[]>([])
-const users = ref<UserLookupItem[]>([])
 const saving = ref(false)
+
+const initialOwner = computed(() => {
+  const editing = workspace.editingProject
+  if (editing?.owner) {
+    return { id: editing.owner.id, displayName: editing.owner.displayName }
+  }
+  if (!editing && auth.user) {
+    return { id: auth.user.id, displayName: auth.user.displayName }
+  }
+  return null
+})
 
 const visible = computed({
   get: () => workspace.projectDialogOpen,
@@ -335,12 +323,7 @@ function resetForm(project: ProjectDetail | null) {
 
 async function loadOptions() {
   try {
-    const [templateList, userList] = await Promise.all([
-      templateApi.published(),
-      userApi.lookup()
-    ])
-    templates.value = templateList
-    users.value = userList
+    templates.value = await templateApi.published()
   } catch (error) {
     ElMessage.error(errorMessage(error))
   }

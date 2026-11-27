@@ -39,20 +39,11 @@
 
         <el-col :span="12">
           <el-form-item label="负责人">
-            <el-select
+            <UserSelect
               v-model="form.ownerId"
-              filterable
               clearable
               placeholder="默认项目负责人"
-              style="width: 100%"
-            >
-              <el-option
-                v-for="user in users"
-                :key="user.id"
-                :label="user.displayName"
-                :value="user.id"
-              />
-            </el-select>
+            />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -109,19 +100,18 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { milestoneApi } from '@/api/milestones'
-import { userApi } from '@/api/users'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
 import { ApiError, errorMessage } from '@/api/http'
 import { todayString } from '@/utils/date'
 import { MILESTONE_STATUS_OPTIONS } from '@/constants'
-import type { MilestoneDetail, MilestoneStatus, UserLookupItem } from '@/types'
+import UserSelect from '@/components/common/UserSelect.vue'
+import type { MilestoneDetail, MilestoneStatus } from '@/types'
 
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
 
 const formRef = ref<FormInstance>()
-const users = ref<UserLookupItem[]>([])
 const saving = ref(false)
 
 const visible = computed({
@@ -181,19 +171,10 @@ function resetForm(milestone: MilestoneDetail | null) {
   formRef.value?.clearValidate()
 }
 
-async function loadUsers() {
-  try {
-    users.value = await userApi.lookup()
-  } catch (error) {
-    ElMessage.error(errorMessage(error))
-  }
-}
-
 watch(() => workspace.milestoneDialogOpen, (open) => {
   if (open) {
     resetForm(workspace.milestoneDialogEdit)
     void dictionaries.load()
-    void loadUsers()
   }
 }, { immediate: true })
 
