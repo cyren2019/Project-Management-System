@@ -48,8 +48,10 @@ public class NotificationScheduler {
         if (reminderDays < 0) {
             return 0;
         }
+        // 取窗口而不是精确日期：定时任务漏跑一天，第二天仍在窗口内，不会永久漏提醒。
+        // 重复提醒由 dedupe_key（含 plannedDate）挡住，所以同一个节点只会发一次。
         LocalDate dueDate = today.plusDays(reminderDays);
-        List<Milestone> milestones = milestoneMapper.findDueSoon(dueDate);
+        List<Milestone> milestones = milestoneMapper.findDueSoon(today, dueDate);
         int created = 0;
         for (Milestone milestone : milestones) {
             Project project = projectMapper.selectById(milestone.getProjectId());

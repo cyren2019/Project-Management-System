@@ -61,6 +61,12 @@
           </span>
         </div>
       </div>
+
+      <div v-if="hasMore" class="load-more">
+        <el-button text size="small" :disabled="loading" @click="$emit('load-more')">
+          加载更多（已显示 {{ projects.length }} / 共 {{ total }}）
+        </el-button>
+      </div>
     </el-scrollbar>
   </div>
 </template>
@@ -76,12 +82,14 @@ defineProps<{
   projects: ProjectListItem[]
   total: number
   loading: boolean
+  hasMore: boolean
   selectedId: number | null
 }>()
 
 defineEmits<{
   (e: 'select', id: number): void
   (e: 'open-detail', id: number): void
+  (e: 'load-more'): void
 }>()
 
 function progressColor(progress: number): string {
@@ -136,6 +144,11 @@ function progressColor(progress: number): string {
 
 .panel-empty {
   padding: 24px 8px;
+}
+
+.load-more {
+  padding: 12px 8px 16px;
+  text-align: center;
 }
 
 .project-item {

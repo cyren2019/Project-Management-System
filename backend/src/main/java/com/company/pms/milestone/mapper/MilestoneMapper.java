@@ -22,10 +22,10 @@ public interface MilestoneMapper extends BaseMapper<Milestone> {
             SELECT m.* FROM milestones m
             JOIN projects p ON p.id = m.project_id
             WHERE m.status = 'PENDING'
-              AND m.planned_date = #{dueDate}
+              AND m.planned_date BETWEEN #{from} AND #{to}
               AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
             """)
-    List<Milestone> findDueSoon(@Param("dueDate") LocalDate dueDate);
+    List<Milestone> findDueSoon(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     @Select("""
             SELECT m.* FROM milestones m

@@ -6,9 +6,11 @@
           :projects="workspace.projects"
           :total="workspace.projectsTotal"
           :loading="workspace.projectsLoading"
+          :has-more="workspace.hasMoreProjects"
           :selected-id="workspace.selectedProjectId"
           @select="onSelectProject"
           @open-detail="onOpenProject"
+          @load-more="workspace.loadMoreProjects"
         />
       </aside>
 

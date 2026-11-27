@@ -76,7 +76,7 @@ public class MilestoneService {
         Milestone milestone = requireMilestone(id);
         Project project = accessService.requireProject(milestone.getProjectId());
         if (!accessService.canRead(project)) {
-            throw BizException.notFound("?????");
+            throw BizException.notFound("节点不存在");
         }
         return toDetail(milestone, project);
     }
@@ -106,11 +106,7 @@ public class MilestoneService {
         projectService.recalculateProgress(projectId);
 
         if (!Objects.equals(owner.getId(), SecurityUtils.currentUserId())) {
-            notificationService.send(owner.getId(), NotificationType.MILESTONE_ASSIGNED,
-                    "???????", "???" + project.getName() + "?????" + milestone.getName()
-                            + "?????????? " + milestone.getPlannedDate(),
-                    projectId, milestone.getId(),
-                    "/?project=" + projectId + "&milestone=" + milestone.getId(), null);
+            notifyAssigned(project, milestone);
         }
         return toDetail(milestoneMapper.selectById(milestone.getId()),
                 accessService.requireProject(projectId));
@@ -121,12 +117,12 @@ public class MilestoneService {
         Milestone milestone = requireMilestone(id);
         Project project = accessService.requireProject(milestone.getProjectId());
         if (!accessService.canRead(project)) {
-            throw BizException.notFound("?????");
+            throw BizException.notFound("节点不存在");
         }
         ensureProjectActive(project);
         boolean manager = accessService.canManage(project);
         if (!manager && !accessService.canReportOnMilestone(project, milestone)) {
-            throw BizException.forbidden("???????");
+            throw BizException.forbidden("无权修改该节点");
         }
         MilestoneStatus previousStatus = MilestoneStatus.valueOf(milestone.getStatus());
         Long previousOwner = milestone.getOwnerId();
@@ -145,7 +141,7 @@ public class MilestoneService {
             }
         } else {
             if (request.status() == MilestoneStatus.CANCELED) {
-                throw BizException.forbidden("???????????");
+                throw BizException.forbidden("只有管理者才能取消节点");
             }
             if (request.status() != null) {
                 applyStatus(milestone, request.status(), request.completedDate());
@@ -163,11 +159,7 @@ public class MilestoneService {
         }
         if (manager && !Objects.equals(previousOwner, milestone.getOwnerId())
                 && !Objects.equals(milestone.getOwnerId(), SecurityUtils.currentUserId())) {
-            notificationService.send(milestone.getOwnerId(), NotificationType.MILESTONE_ASSIGNED,
-                    "???????", "???" + project.getName() + "?????" + milestone.getName()
-                            + "?????????? " + milestone.getPlannedDate(),
-                    project.getId(), milestone.getId(),
-                    "/?project=" + project.getId() + "&milestone=" + milestone.getId(), null);
+            notifyAssigned(project, milestone);
         }
         return toDetail(milestoneMapper.selectById(id), accessService.requireProject(project.getId()));
     }
@@ -177,14 +169,14 @@ public class MilestoneService {
         Milestone milestone = requireMilestone(id);
         Project project = accessService.requireProject(milestone.getProjectId());
         if (!accessService.canRead(project)) {
-            throw BizException.notFound("?????");
+            throw BizException.notFound("节点不存在");
         }
         ensureProjectActive(project);
         if (request.status() == MilestoneStatus.CANCELED && !accessService.canManage(project)) {
-            throw BizException.forbidden("???????????");
+            throw BizException.forbidden("只有管理者才能取消节点");
         }
         if (!accessService.canReportOnMilestone(project, milestone)) {
-            throw BizException.forbidden("???????");
+            throw BizException.forbidden("无权修改该节点");
         }
         applyStatus(milestone, request.status(), request.completedDate());
         if (request.version() != null) {
@@ -210,14 +202,14 @@ public class MilestoneService {
     private Milestone requireMilestone(Long id) {
         Milestone milestone = milestoneMapper.selectById(id);
         if (milestone == null) {
-            throw BizException.notFound("?????");
+            throw BizException.notFound("节点不存在");
         }
         return milestone;
     }
 
     private void ensureProjectActive(Project project) {
         if (ProjectStatus.ARCHIVED.name().equals(project.getStatus())) {
-            throw BizException.badRequest("????????");
+            throw BizException.badRequest("归档项目不可修改");
         }
     }
 
@@ -228,6 +220,15 @@ public class MilestoneService {
         } else {
             milestone.setCompletedDate(null);
         }
+    }
+
+    private void notifyAssigned(Project project, Milestone milestone) {
+        notificationService.send(milestone.getOwnerId(), NotificationType.MILESTONE_ASSIGNED,
+                "节点已指派给你",
+                "项目「" + project.getName() + "」的节点「" + milestone.getName()
+                        + "」已指派给你，计划日期 " + milestone.getPlannedDate(),
+                project.getId(), milestone.getId(),
+                "/?project=" + project.getId() + "&milestone=" + milestone.getId(), null);
     }
 
     private DictRef dictType(String typeCode) {

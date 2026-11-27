@@ -202,6 +202,21 @@
             重新打开
           </el-button>
           <el-button
+            v-if="detail.permissions.canMarkDone && detail.status === 'CANCELED'"
+            plain
+            @click="changeStatus('PENDING')"
+          >
+            恢复节点
+          </el-button>
+          <el-button
+            v-if="detail.permissions.canEdit && detail.status !== 'CANCELED'"
+            text
+            type="warning"
+            @click="changeStatus('CANCELED')"
+          >
+            取消节点
+          </el-button>
+          <el-button
             v-if="detail.permissions.canDelete"
             text
             type="danger"
@@ -336,14 +351,25 @@ async function saveEdit() {
   }
 }
 
+function statusMessage(next: MilestoneStatus, previous: MilestoneStatus) {
+  if (next === 'DONE') {
+    return '节点已完成'
+  }
+  if (next === 'CANCELED') {
+    return '节点已取消'
+  }
+  return previous === 'CANCELED' ? '节点已恢复' : '节点已重新打开'
+}
+
 async function changeStatus(status: MilestoneStatus) {
   if (!detail.value) {
     return
   }
+  const previous = detail.value.status
   try {
     const updated = await milestoneApi.patchStatus(detail.value.id, status, detail.value.version)
     workspace.milestoneDetail = updated
-    ElMessage.success(status === 'DONE' ? '节点已完成' : '节点已重新打开')
+    ElMessage.success(statusMessage(status, previous))
     await workspace.refreshAfterMilestoneChange(updated.id)
   } catch (error) {
     if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {

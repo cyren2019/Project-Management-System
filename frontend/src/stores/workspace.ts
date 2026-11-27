@@ -26,6 +26,9 @@ import {
 
 export type DrawerKind = 'project' | 'milestone' | null
 
+/** 项目列表每页条数，与后端 size 上限 200 对齐。 */
+const PROJECT_PAGE_SIZE = 200
+
 export interface WorkspaceFilters {
   keyword: string
   typeCode: string
@@ -68,6 +71,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const projects = ref<ProjectListItem[]>([])
   const projectsTotal = ref(0)
   const projectsLoading = ref(false)
+  const projectsPage = ref(1)
+  const hasMoreProjects = computed(() => projects.value.length < projectsTotal.value)
   const timeline = ref<TimelineResponse | null>(null)
   const timelineLoading = ref(false)
   const truncated = ref(false)
@@ -122,20 +127,42 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
+  function projectListQuery(page: number) {
+    return {
+      keyword: filters.keyword || undefined,
+      type: filters.typeCode || undefined,
+      status: filters.status || undefined,
+      filterFrom: filters.filterFrom || undefined,
+      filterTo: filters.filterTo || undefined,
+      page,
+      size: PROJECT_PAGE_SIZE
+    }
+  }
+
   async function loadProjects() {
     projectsLoading.value = true
     try {
-      const result = await projectApi.list({
-        keyword: filters.keyword || undefined,
-        type: filters.typeCode || undefined,
-        status: filters.status || undefined,
-        filterFrom: filters.filterFrom || undefined,
-        filterTo: filters.filterTo || undefined,
-        page: 1,
-        size: 200
-      })
+      const result = await projectApi.list(projectListQuery(1))
       projects.value = result.items
       projectsTotal.value = result.total
+      projectsPage.value = 1
+    } finally {
+      projectsLoading.value = false
+    }
+  }
+
+  async function loadMoreProjects() {
+    if (!hasMoreProjects.value || projectsLoading.value) {
+      return
+    }
+    projectsLoading.value = true
+    try {
+      const next = projectsPage.value + 1
+      const result = await projectApi.list(projectListQuery(next))
+      const known = new Set(projects.value.map((p) => p.id))
+      projects.value = [...projects.value, ...result.items.filter((p) => !known.has(p.id))]
+      projectsTotal.value = result.total
+      projectsPage.value = next
     } finally {
       projectsLoading.value = false
     }
@@ -389,6 +416,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     projects,
     projectsTotal,
     projectsLoading,
+    hasMoreProjects,
     timeline,
     timelineLoading,
     truncated,
@@ -410,6 +438,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     nodeCounts,
     loadPublicSettings,
     loadProjects,
+    loadMoreProjects,
     loadTimeline,
     loadAll,
     loadProjectMilestones,
