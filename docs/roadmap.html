@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PMS 路线图</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* 布局：单栏文档，960px 上限；阶段覆盖带用五列网格，窄屏纵向堆叠 */
+:root{
+  --bg:#F4F6F5;
+  --surface:#FFFFFF;
+  --ink:#16211E;
+  --muted:#5A6B66;
+  --line:#DCE3E0;
+  --accent:#26655C;
+  --accent-soft:#E3EFEC;
+  --warn:#A2641A;
+  --warn-soft:#F6EBDD;
+  --shadow:0 1px 2px rgba(22,33,30,.05);
+  --font-body:"Noto Sans SC",-apple-system,"Segoe UI",sans-serif;
+  --font-display:"Noto Serif SC",Georgia,"Songti SC",serif;
+  --font-num:"Space Grotesk",-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1513;
+    --surface:#151E1B;
+    --ink:#E6EFEC;
+    --muted:#8FA39E;
+    --line:#26332F;
+    --accent:#62B7A8;
+    --accent-soft:#1A2A26;
+    --warn:#D8A05A;
+    --warn-soft:#2A2118;
+    --shadow:none;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1513;
+  --surface:#151E1B;
+  --ink:#E6EFEC;
+  --muted:#8FA39E;
+  --line:#26332F;
+  --accent:#62B7A8;
+  --accent-soft:#1A2A26;
+  --warn:#D8A05A;
+  --warn-soft:#2A2118;
+  --shadow:none;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+img,svg{max-width:100%}
+[hidden]{display:none!important}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:16px;
+  line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:0;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:960px;margin:0 auto}
+
+/* ---------- 页头 ---------- */
+header.hero{padding-block:56px 36px;border-bottom:1px solid var(--line)}
+.eyebrow{
+  font-family:var(--font-num);font-size:12px;font-weight:600;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--accent);
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+.eyebrow span.sep{width:24px;height:1px;background:var(--line);display:inline-block}
+h1{
+  font-family:var(--font-display);font-weight:700;
+  font-size:clamp(2rem,5.4vw,3.1rem);line-height:1.2;
+  margin:18px 0 0;text-wrap:balance;letter-spacing:-.01em;
+}
+.lead{max-width:56ch;color:var(--muted);margin:18px 0 0;font-size:1.03rem}
+.lead strong{color:var(--ink);font-weight:500}
+
+/* ---------- 章节 ---------- */
+section{padding-block:40px}
+section + section{border-top:1px solid var(--line)}
+h2{
+  font-family:var(--font-display);font-weight:600;
+  font-size:1.42rem;line-height:1.35;margin:0;text-wrap:balance;
+}
+.sec-note{color:var(--muted);margin:8px 0 0;max-width:62ch;font-size:.95rem}
+.lede-2{color:var(--muted);max-width:64ch;margin:16px 0 0}
+
+/* ---------- 覆盖带 ---------- */
+.ribbon{
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  border:1px solid var(--line);background:var(--surface);
+  margin-top:22px;box-shadow:var(--shadow);overflow:hidden;
+}
+.phase{
+  padding:18px 16px 20px;border-left:1px solid var(--line);
+  display:flex;flex-direction:column;gap:12px;min-width:0;
+}
+.phase:first-child{border-left:none}
+.phase-idx{
+  font-family:var(--font-num);font-size:11px;font-weight:600;
+  letter-spacing:.12em;color:var(--muted);
+}
+.phase-name{font-weight:700;font-size:1rem;line-height:1.3;margin-top:-6px}
+.chip{
+  align-self:flex-start;font-size:11.5px;font-weight:700;letter-spacing:.04em;
+  padding:1px 8px;border-radius:2px;line-height:1.7;
+}
+.chip--gap{background:var(--warn-soft);color:var(--warn)}
+.chip--part{background:var(--accent-soft);color:var(--accent)}
+.kv{font-size:.83rem;line-height:1.65;color:var(--muted);margin:0}
+.kv b{display:block;color:var(--ink);font-weight:500;font-size:.79rem;letter-spacing:.02em;margin-bottom:2px}
+
+/* ---------- 断点 ---------- */
+.breaks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:24px;border-top:1px solid var(--line)}
+.break{padding:20px 22px 0 0;min-width:0}
+.break + .break{padding-left:22px;border-left:1px solid var(--line)}
+.break h3{margin:0 0 6px;font-size:1rem;font-weight:700;line-height:1.4}
+.break p{margin:0;color:var(--muted);font-size:.89rem;line-height:1.7}
+
+/* ---------- 表格 ---------- */
+.tbl-wrap{overflow-x:auto;margin-top:22px;border:1px solid var(--line);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:520px}
+th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+th{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;font-family:var(--font-num)}
+td:first-child{font-weight:500;white-space:nowrap}
+td code,.mono{font-family:var(--font-num);font-size:.84em;color:var(--accent)}
+
+/* ---------- 路线图 ---------- */
+.road{margin-top:8px}
+.road-phase{padding-block:26px 4px;border-top:1px solid var(--line)}
+.road-phase:first-child{border-top:none;padding-top:22px}
+.road-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.road-id{
+  font-family:var(--font-num);font-size:1.5rem;font-weight:600;
+  color:var(--accent);letter-spacing:-.02em;line-height:1;
+}
+.road-head h3{font-family:var(--font-display);font-size:1.18rem;font-weight:600;margin:0}
+.road-goal{color:var(--muted);font-size:.92rem;margin:8px 0 0;max-width:62ch}
+.rows{margin-top:16px;display:grid;gap:0}
+.row{display:grid;grid-template-columns:170px 1fr;gap:6px 26px;padding:11px 0;border-top:1px dashed var(--line)}
+.row:first-child{border-top:none;padding-top:2px}
+.row dt{font-weight:700;font-size:.93rem;line-height:1.6}
+.row dd{margin:0;color:var(--muted);font-size:.9rem;line-height:1.7;min-width:0}
+
+/* ---------- 不做清单 ---------- */
+.cut-note{color:var(--muted);font-size:.9rem;margin:10px 0 0;max-width:62ch}
+
+/* ---------- 页脚 ---------- */
+footer{padding-block:36px 64px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem}
+footer p{margin:0 0 6px}
+footer code{font-family:var(--font-num);font-size:.9em;color:var(--accent)}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:760px){
+  .ribbon{grid-template-columns:1fr}
+  .phase{border-left:none;border-top:1px solid var(--line)}
+  .phase:first-child{border-top:none}
+  .breaks{grid-template-columns:1fr}
+  .break{padding:18px 0 0}
+  .break + .break{padding-left:0;border-left:none;border-top:1px solid var(--line)}
+  .row{grid-template-columns:1fr;gap:2px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">产品评审<span class="sep"></span>2026-11-28<span class="sep"></span>基于 V1 代码</div>
+  <h1>PMS 路线图</h1>
+  <p class="lead">现有系统是一个以时间轴为中心的项目台账，横向视野做得比多数内部系统好，但节点之下没有任务、项目结束就失忆、出事没有账本。<strong>下面按交付周期把这三点补齐</strong>，并给出阶段顺序与取舍理由。</p>
+</header>
+
+<section>
+  <h2>每个阶段现在有什么</h2>
+  <p class="sec-note">交付周期的五个阶段里，没有一个阶段是完整的。规划、执行、监控缺的是执行层深度；立项和收尾基本是空的。</p>
+
+  <div class="ribbon">
+    <div class="phase">
+      <div class="phase-idx">01</div>
+      <div class="phase-name">立项</div>
+      <div class="chip chip--gap">缺口</div>
+      <p class="kv"><b>现在</b>创建即落库，没有草稿，也没有审批。</p>
+      <p class="kv"><b>缺</b>草稿态、审批开关、立项信息</p>
+    </div>
+    <div class="phase">
+      <div class="phase-idx">02</div>
+      <div class="phase-name">规划</div>
+      <div class="chip chip--part">部分</div>
+      <p class="kv"><b>现在</b>节点、模板字段、时间轴。</p>
+      <p class="kv"><b>缺</b>任务、依赖、交付物</p>
+    </div>
+    <div class="phase">
+      <div class="phase-idx">03</div>
+      <div class="phase-name">执行</div>
+      <div class="chip chip--part">部分</div>
+      <p class="kv"><b>现在</b>节点负责人、汇报三段文字、附件。</p>
+      <p class="kv"><b>缺</b>任务层、资源负载</p>
+    </div>
+    <div class="phase">
+      <div class="phase-idx">04</div>
+      <div class="phase-name">监控</div>
+      <div class="chip chip--part">部分</div>
+      <p class="kv"><b>现在</b>六个指标、逾期 Top 榜。</p>
+      <p class="kv"><b>缺</b>风险、审计、项目集</p>
+    </div>
+    <div class="phase">
+      <div class="phase-idx">05</div>
+      <div class="phase-name">收尾</div>
+      <div class="chip chip--gap">缺口</div>
+      <p class="kv"><b>现在</b>只有一个状态字段和实际结束日期。</p>
+      <p class="kv"><b>缺</b>复盘、行动项、验收、归档可见性</p>
+    </div>
+  </div>
+
+  <div class="breaks">
+    <div class="break">
+      <h3>节点之下没有任务</h3>
+      <p>进度只能靠人报，看板上的数字没有执行层数据源。</p>
+    </div>
+    <div class="break">
+      <h3>项目结束就失忆</h3>
+      <p>没有复盘、没有交付物；归档后项目从界面彻底消失。</p>
+    </div>
+    <div class="break">
+      <h3>出事没有账本</h3>
+      <p>无审计、无软删除。节点和附件硬删除，权限变更不留痕。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>目标模型</h2>
+  <p class="sec-note">这十项是已经定下的约束，后面所有功能都在这套模型里生长。</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>维度</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>生命周期</td><td>立项 → 规划 → 执行 → 监控 → 收尾；不含商务前置与交付后运维</td></tr>
+        <tr><td>工作结构</td><td><span class="mono">项目 → 节点 → 任务</span>，两级到底，不再嵌套</td></tr>
+        <tr><td>进度</td><td>三级均权；没有任务的项目，行为和现在完全一样</td></tr>
+        <tr><td>依赖</td><td>节点级完成—开始依赖，只做冲突预警，不自动排期</td></tr>
+        <tr><td>资源</td><td>按任务计划起止算自然日重叠，不做工时填报</td></tr>
+        <tr><td>立项</td><td>草稿态，加一个默认关闭的审批开关</td></tr>
+        <tr><td>收尾</td><td>结构化复盘，行动项独立于项目存在</td></tr>
+        <tr><td>交付</td><td>精简交付物实体，带验收状态</td></tr>
+        <tr><td>组织</td><td>项目集；部门先用模板字段顶</td></tr>
+        <tr><td>术语</td><td>规范词「节点」，<span class="mono">milestone</span> 作为代码标识保留</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>路线图</h2>
+  <p class="sec-note">按「不做就会卡住真实使用」排序。每期结束都能独立交付，不需要等下一期。</p>
+
+  <div class="road">
+
+    <div class="road-phase">
+      <div class="road-head"><span class="road-id">P0</span><h3>地基</h3></div>
+      <p class="road-goal">把地基垫平，让后面每一次改表都不至于裸奔。</p>
+      <dl class="rows">
+        <div class="row"><dt>缺陷清零</dt><dd>乱码、50 人选择器上限、200 条项目上限、节点取消入口、编辑表单不可达、提醒精确相等、本地模式备份不含附件。</dd></div>
+        <div class="row"><dt>集成测试</dt><dd>用已引入却闲置的 Testcontainers 起 PostgreSQL，覆盖权限矩阵、私有项目 404、乐观锁 409、附件校验、通知去重。</dd></div>
+        <div class="row"><dt>审计与软删除</dt><dd>先建 <span class="mono">audit_log</span>，业务表统一加 <span class="mono">deleted_at</span>。这是顺序约束：等新表都建完再加，就要回头改七张表。</dd></div>
+        <div class="row"><dt>文档纠错</dt><dd>运维手册里那条会导致丢数据的备份说明，以及 1100 天时间轴上限、看板逾期口径的表述。</dd></div>
+      </dl>
+    </div>
+
+    <div class="road-phase">
+      <div class="road-head"><span class="road-id">P1</span><h3>执行层</h3></div>
+      <p class="road-goal">补上最深的断点，让进度第一次有数据源。</p>
+      <dl class="rows">
+        <div class="row"><dt>任务</dt><dd>节点之下新增任务，带负责人、计划起止、状态、优先级。</dd></div>
+        <div class="row"><dt>三级进度</dt><dd>项目取节点进度均值，节点取任务完成占比；没有任务时退回二值。</dd></div>
+        <div class="row"><dt>依赖</dt><dd>节点间完成—开始依赖，时间轴画箭头，后置早于前置时标红。</dd></div>
+        <div class="row"><dt>我的工作</dt><dd>跨项目聚合我负责的节点和我的任务。这一屏决定用户有没有理由每天打开系统。</dd></div>
+      </dl>
+    </div>
+
+    <div class="road-phase">
+      <div class="road-head"><span class="road-id">P2</span><h3>生命周期两端</h3></div>
+      <p class="road-goal">补上开头和结尾，让项目有始有终。</p>
+      <dl class="rows">
+        <div class="row"><dt>立项</dt><dd>草稿态仅创建者可见；审批开关默认关闭，按项目类型决定是否启用。</dd></div>
+        <div class="row"><dt>复盘与行动项</dt><dd>结构化复盘，产出带负责人和截止日的行动项。行动项独立于项目树，项目归档它还在。</dd></div>
+        <div class="row"><dt>交付物</dt><dd>名称、责任人、计划与实际提交日、状态、附件。状态含待提交、已提交、已验收、退回。</dd></div>
+        <div class="row"><dt>项目模板</dt><dd>模板预置节点清单与相对日期偏移，新建时一键生成；另加项目克隆，两者共用一套生成逻辑。</dd></div>
+      </dl>
+    </div>
+
+    <div class="road-phase">
+      <div class="road-head"><span class="road-id">P3</span><h3>监控与治理</h3></div>
+      <p class="road-goal">把「会不会出事」和「谁动过什么」变成可查的事实。</p>
+      <dl class="rows">
+        <div class="row"><dt>风险与问题</dt><dd>一张表，用类型区分可能发生和已经发生，项目详情里高亮。</dd></div>
+        <div class="row"><dt>审计与回收站</dt><dd>审计查询页，软删除恢复入口。</dd></div>
+        <div class="row"><dt>项目集</dt><dd>项目可归组，提供组合层视图：项目数、整体进度、逾期集中度。</dd></div>
+        <div class="row"><dt>资源负载</dt><dd>按人按周统计任务重叠的自然日数。</dd></div>
+      </dl>
+    </div>
+
+    <div class="road-phase">
+      <div class="road-head"><span class="road-id">P4</span><h3>协同与体验</h3></div>
+      <p class="road-goal">让提醒真的被看到，让数据能带走。</p>
+      <dl class="rows">
+        <div class="row"><dt>邮件渠道</dt><dd>实现通知扩展点里的邮件通道，接上通知偏好。站内信的实际效果是没人看。</dd></div>
+        <div class="row"><dt>导出</dt><dd>项目列表、节点列表、看板导出 xlsx，另加打印友好视图。</dd></div>
+        <div class="row"><dt>全局搜索</dt><dd>跨项目、节点、任务、交付物。</dd></div>
+        <div class="row"><dt>移动端</dt><dd>工作台改成纵向优先布局。现在布局全是固定像素，平板以下基本不可用。</dd></div>
+      </dl>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <h2>明确不做的</h2>
+  <p class="cut-note">这些不是被遗忘，是判断后搁置。每一项都写了重新考虑的触发条件，条件到了再谈。</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>事项</th><th>触发条件</th></tr></thead>
+      <tbody>
+        <tr><td>外部账号 / 客户门户</td><td>真要开放给客户验收时，先上最小「访客」角色</td></tr>
+        <tr><td>API Token / Webhook</td><td>出现明确的下游消费方</td></tr>
+        <tr><td>Excel 导入</td><td>真有一批历史项目要迁</td></tr>
+        <tr><td>基线 / 变更控制</td><td>需要按里程碑冻结计划时</td></tr>
+        <tr><td>工时填报 / 工时表</td><td>负载视图被证明不够用</td></tr>
+        <tr><td>i18n</td><td>出现非中文使用者</td></tr>
+        <tr><td>多租户</td><td>不做</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  <p>完整决策记录（24 项）与验收标准见仓库内 <code>docs/roadmap.md</code>。</p>
+  <p>术语以 <code>GLOSSARY.md</code> 为准：规范词是「节点」，<code>milestone</code> 只是代码标识。</p>
+</footer>
+
+</div>
+</body>
+</html>
