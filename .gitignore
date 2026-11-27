@@ -1,0 +1,40 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Kilo metadata
+.omc/
+
+# Backend
+backend/target/
+backend/.mvn/apache-maven-*/
+*.log
+logs/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Env
+.env
+.env.local
+*.local.env
+deploy/.env
+
+# Secrets
+deploy/.env
+deploy/certs/*.pem
+!deploy/certs/.gitkeep
+
+# Data
+data/
+backups/
+
+# Local verification artifacts
+.tmp-*
+page-*.png

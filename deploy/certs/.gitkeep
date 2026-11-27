@@ -1,0 +1,1 @@
+Place fullchain.pem and privkey.pem here, or run deploy/scripts/gen-self-signed-cert.sh for a test certificate.

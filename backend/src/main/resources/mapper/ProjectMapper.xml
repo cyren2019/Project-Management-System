@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.pms.project.mapper.ProjectMapper">
+
+  <resultMap id="ProjectMap" type="com.company.pms.project.domain.Project" autoMapping="true">
+    <id property="id" column="id"/>
+    <result property="customValues" column="custom_values"
+            typeHandler="com.company.pms.common.JsonbTypeHandler"/>
+  </resultMap>
+
+  <sql id="visibleCondition">
+    <if test="!admin">
+      AND (
+        p.visibility = 'PUBLIC'
+        OR EXISTS (
+          SELECT 1 FROM project_members pm
+          WHERE pm.project_id = p.id AND pm.user_id = #{userId}
+        )
+      )
+    </if>
+  </sql>
+
+  <sql id="filterCondition">
+    <if test="keyword != null and keyword != ''">
+      AND p.search_text ILIKE CONCAT('%', #{keyword}, '%')
+    </if>
+    <if test="typeCode != null and typeCode != ''">
+      AND p.type_code = #{typeCode}
+    </if>
+    <if test="status != null and status != '' and status != 'ALL'">
+      AND p.status = #{status}
+    </if>
+    <if test="filterFrom != null">
+      AND p.planned_end_date &gt;= #{filterFrom}
+    </if>
+    <if test="filterTo != null">
+      AND p.start_date &lt;= #{filterTo}
+    </if>
+  </sql>
+
+  <select id="searchProjects" resultMap="ProjectMap">
+    SELECT p.*
+    FROM projects p
+    WHERE 1 = 1
+    <if test="!includeArchived">
+      AND p.status &lt;&gt; 'ARCHIVED'
+    </if>
+    <include refid="visibleCondition"/>
+    <include refid="filterCondition"/>
+    ORDER BY p.updated_at DESC, p.id DESC
+  </select>
+
+  <select id="findForTimeline" resultMap="ProjectMap">
+    SELECT p.*
+    FROM projects p
+    WHERE p.status &lt;&gt; 'ARCHIVED'
+      AND p.start_date &lt;= #{to}
+      AND p.planned_end_date &gt;= #{from}
+    <include refid="visibleCondition"/>
+    <include refid="filterCondition"/>
+    ORDER BY p.start_date ASC, p.id ASC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

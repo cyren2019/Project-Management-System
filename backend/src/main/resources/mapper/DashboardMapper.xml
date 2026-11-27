@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.pms.dashboard.mapper.DashboardMapper">
+
+  <resultMap id="DashboardProjectMap" type="com.company.pms.project.domain.Project" autoMapping="true">
+    <id property="id" column="id"/>
+    <result property="customValues" column="custom_values"
+            typeHandler="com.company.pms.common.JsonbTypeHandler"/>
+  </resultMap>
+
+  <sql id="visibleProject">
+    <if test="!admin">
+      AND (
+        p.visibility = 'PUBLIC'
+        OR EXISTS (
+          SELECT 1 FROM project_members pm
+          WHERE pm.project_id = p.id AND pm.user_id = #{userId}
+        )
+      )
+    </if>
+  </sql>
+
+  <select id="statusCountRows" resultType="java.util.Map">
+    SELECT p.status AS status, count(*) AS cnt
+    FROM projects p
+    WHERE p.status &lt;&gt; 'ARCHIVED'
+    <include refid="visibleProject"/>
+    GROUP BY p.status
+  </select>
+
+  <select id="countActiveProjects" resultType="long">
+    SELECT count(*)
+    FROM projects p
+    WHERE p.status &lt;&gt; 'ARCHIVED'
+    <include refid="visibleProject"/>
+  </select>
+
+  <select id="countOverdueMilestones" resultType="long">
+    SELECT count(*)
+    FROM milestones m
+    JOIN projects p ON p.id = m.project_id
+    WHERE m.status = 'PENDING'
+      AND m.planned_date &lt; #{today}
+      AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
+    <include refid="visibleProject"/>
+  </select>
+
+  <select id="countDueMilestones" resultType="long">
+    SELECT count(*)
+    FROM milestones m
+    JOIN projects p ON p.id = m.project_id
+    WHERE m.status = 'PENDING'
+      AND m.planned_date BETWEEN #{from} AND #{to}
+      AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
+    <include refid="visibleProject"/>
+  </select>
+
+  <select id="progressProjects" resultMap="DashboardProjectMap">
+    SELECT p.*
+    FROM projects p
+    WHERE p.status &lt;&gt; 'ARCHIVED'
+    <include refid="visibleProject"/>
+    ORDER BY p.planned_end_date ASC, p.id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="overdueMilestones" resultType="com.company.pms.milestone.domain.Milestone">
+    SELECT m.*
+    FROM milestones m
+    JOIN projects p ON p.id = m.project_id
+    WHERE m.status = 'PENDING'
+      AND m.planned_date &lt; #{today}
+      AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
+    <include refid="visibleProject"/>
+    ORDER BY m.planned_date ASC, m.id ASC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

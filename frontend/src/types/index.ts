@@ -1,0 +1,338 @@
+export type GlobalRole = 'SYS_ADMIN' | 'PROJECT_ADMIN' | 'USER'
+export type UserStatus = 'ACTIVE' | 'DISABLED'
+export type ProjectRole = 'OWNER' | 'MANAGER' | 'MEMBER' | 'VIEWER'
+export type ProjectStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'TERMINATED' | 'ARCHIVED'
+export type ProjectVisibility = 'PUBLIC' | 'PRIVATE'
+export type MilestoneStatus = 'PENDING' | 'DONE' | 'CANCELED'
+export type DictCategory = 'PROJECT_TYPE' | 'MILESTONE_TYPE'
+export type TemplateStatus = 'DRAFT' | 'PUBLISHED'
+export type FieldType = 'TEXT' | 'TEXTAREA' | 'NUMBER' | 'DATE' | 'SELECT' | 'MULTI_SELECT' | 'USER'
+export type NotificationType =
+  | 'PROJECT_MEMBER_ADDED'
+  | 'MILESTONE_ASSIGNED'
+  | 'MILESTONE_DUE_SOON'
+  | 'MILESTONE_OVERDUE'
+
+export interface PageResult<T> {
+  items: T[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface DictRef {
+  code: string
+  label: string
+  color?: string | null
+}
+
+export interface UserRef {
+  id: number
+  displayName: string
+}
+
+export interface User {
+  id: number
+  username: string
+  displayName: string
+  email?: string | null
+  phone?: string | null
+  globalRole: GlobalRole
+  status: UserStatus
+  mustChangePassword: boolean
+  lastLoginAt?: string | null
+  createdAt?: string | null
+}
+
+export interface UserLookupItem {
+  id: number
+  username: string
+  displayName: string
+}
+
+export interface DictItem {
+  id?: number
+  category: DictCategory
+  code: string
+  label: string
+  color?: string | null
+  sortOrder?: number
+  enabled?: boolean
+}
+
+export type DictionaryMap = Record<DictCategory, DictItem[]>
+
+export interface TemplateField {
+  id?: number
+  fieldKey: string
+  label: string
+  fieldType: FieldType
+  required: boolean
+  options: string[]
+  helpText?: string | null
+  sortOrder?: number
+}
+
+export interface Template {
+  id: number
+  name: string
+  version: number
+  status: TemplateStatus
+  sourceTemplateId?: number | null
+  publishedAt?: string | null
+  fields?: TemplateField[]
+  fieldCount?: number
+}
+
+export interface ProjectPermissions {
+  canEdit: boolean
+  canManageMembers: boolean
+  canArchive: boolean
+  canTransferOwner: boolean
+  canCreateMilestone: boolean
+}
+
+export interface ProjectMember {
+  userId: number
+  username?: string | null
+  displayName: string
+  projectRole: ProjectRole
+  joinedAt?: string | null
+}
+
+export interface ProjectListItem {
+  id: number
+  name: string
+  description?: string | null
+  type: DictRef
+  status: ProjectStatus
+  visibility: ProjectVisibility
+  owner?: UserRef | null
+  startDate: string
+  plannedEndDate: string
+  actualEndDate?: string | null
+  progress: number
+  milestoneTotal: number
+  milestoneDone: number
+  overdue: boolean
+  createdAt?: string | null
+}
+
+export interface ProjectDetail {
+  id: number
+  name: string
+  description?: string | null
+  type: DictRef
+  status: ProjectStatus
+  visibility: ProjectVisibility
+  owner?: UserRef | null
+  members: ProjectMember[]
+  startDate: string
+  plannedEndDate: string
+  actualEndDate?: string | null
+  templateId?: number | null
+  templateName?: string | null
+  customValues: Record<string, unknown>
+  progress: number
+  milestoneTotal: number
+  milestoneDone: number
+  overdue: boolean
+  createdBy?: UserRef | null
+  createdAt?: string | null
+  updatedAt?: string | null
+  version: number
+  permissions: ProjectPermissions
+}
+
+export interface MilestonePermissions {
+  canEdit: boolean
+  canDelete: boolean
+  canReport: boolean
+  canUpload: boolean
+  canMarkDone: boolean
+}
+
+export interface MilestoneSummary {
+  id: number
+  projectId: number
+  name: string
+  type: DictRef
+  plannedDate: string
+  importance: number
+  status: MilestoneStatus
+  completedDate?: string | null
+  owner?: UserRef | null
+  overdue: boolean
+  version: number
+}
+
+export interface MilestoneProjectRef {
+  id: number
+  name: string
+  status: ProjectStatus
+  typeCode: string
+}
+
+export interface MilestoneDetail {
+  id: number
+  name: string
+  type: DictRef
+  plannedDate: string
+  importance: number
+  status: MilestoneStatus
+  completedDate?: string | null
+  owner?: UserRef | null
+  overdue: boolean
+  project: MilestoneProjectRef
+  achievements?: string | null
+  recentWork?: string | null
+  nextPlan?: string | null
+  attachments: AttachmentItem[]
+  createdBy?: UserRef | null
+  createdAt?: string | null
+  updatedAt?: string | null
+  version: number
+  permissions: MilestonePermissions
+}
+
+export interface AttachmentItem {
+  id: number
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  uploadedBy?: UserRef | null
+  createdAt?: string | null
+}
+
+export interface TimelineRange {
+  from: string
+  to: string
+}
+
+export interface TimelineProject {
+  id: number
+  name: string
+  type: DictRef
+  status: ProjectStatus
+  visibility: ProjectVisibility
+  owner?: UserRef | null
+  startDate: string
+  plannedEndDate: string
+  actualEndDate?: string | null
+  progress: number
+  overdue: boolean
+}
+
+export interface TimelineMilestone {
+  id: number
+  name: string
+  type: DictRef
+  plannedDate: string
+  importance: number
+  status: MilestoneStatus
+  completedDate?: string | null
+  owner?: UserRef | null
+}
+
+export interface TimelineRow {
+  project: TimelineProject
+  milestones: TimelineMilestone[]
+}
+
+export interface TimelineResponse {
+  range: TimelineRange
+  rows: TimelineRow[]
+  totalProjects: number
+  totalMilestones: number
+  truncated: boolean
+}
+
+export interface NotificationItem {
+  id: number
+  type: NotificationType
+  title: string
+  body: string
+  projectId?: number | null
+  milestoneId?: number | null
+  linkUrl?: string | null
+  milestoneDeleted: boolean
+  readAt?: string | null
+  createdAt?: string | null
+}
+
+export interface DashboardSummary {
+  totalProjects: number
+  inProgress: number
+  completed: number
+  overdueMilestones: number
+  dueIn7Days: number
+  dueIn30Days: number
+  statusCounts: Record<string, number>
+  projectProgress: {
+    id: number
+    name: string
+    status: ProjectStatus
+    progress: number
+    plannedEndDate: string
+    ownerName?: string | null
+  }[]
+  overdueList: {
+    id: number
+    name: string
+    projectId: number
+    projectName: string
+    plannedDate: string
+    importance: number
+    ownerName?: string | null
+  }[]
+}
+
+export interface PublicSettings {
+  allowUserCreateProject: boolean
+  reminderDays: number
+}
+
+export interface ProjectQueryParams {
+  keyword?: string
+  type?: string
+  status?: string
+  filterFrom?: string
+  filterTo?: string
+  page?: number
+  size?: number
+  includeArchived?: boolean
+}
+
+export interface CreateProjectPayload {
+  name: string
+  description?: string | null
+  typeCode: string
+  visibility: ProjectVisibility
+  ownerId: number
+  startDate: string
+  plannedEndDate: string
+  templateId?: number | null
+  customValues: Record<string, unknown>
+}
+
+export interface UpdateProjectPayload extends CreateProjectPayload {
+  status?: ProjectStatus
+  version: number
+}
+
+export interface CreateMilestonePayload {
+  name: string
+  typeCode: string
+  plannedDate: string
+  importance: number
+  ownerId?: number | null
+  achievements?: string | null
+  recentWork?: string | null
+  nextPlan?: string | null
+}
+
+export interface UpdateMilestonePayload extends CreateMilestonePayload {
+  status?: MilestoneStatus
+  completedDate?: string | null
+  version: number
+}

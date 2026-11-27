@@ -1,0 +1,185 @@
+# DT 项目管理系统（PMS V1）
+
+内部项目 / 里程碑 / 时间轴管理系统。V1 覆盖：项目管理、成员与权限、里程碑与汇报、月/季时间轴、节点卡片、附件、通知、统计看板、后台管理。
+
+## 技术栈
+
+- 后端：Java 21、Spring Boot 3.3、Spring Security（Cookie Session + CSRF）、MyBatis-Plus、Flyway、PostgreSQL 16、Redis 7
+- 前端：Vue 3 + TypeScript、Element Plus、Pinia、Vue Router、Vite、dayjs
+- 存储：任意 S3 兼容对象存储（默认 MinIO SDK），或本地文件系统（单机模式）
+- 备份：`pg_dump` + `rclone` 同步 S3 附件（本地模式使用卷打包）
+- 部署：Docker Compose + Nginx（TLS、SPA 静态资源、`/api` 反向代理）
+
+## 目录结构
+
+```
+backend/    Spring Boot 服务（含 Flyway 迁移、单元测试）
+frontend/   Vue 3 SPA
+deploy/     生产 compose、Nginx、备份/恢复、证书脚本
+docs/       API、运维手册、UAT 清单
+docker-compose.yml   本地开发基础设施（PostgreSQL / Redis / 可选 MinIO）
+```
+
+## 一键启动（推荐）
+
+环境要求只有 Docker（含 Compose）。在项目根目录执行：
+
+```bash
+docker compose up -d --build
+```
+
+Windows PowerShell 也可双击/执行：
+
+```powershell
+.\start.ps1
+```
+
+首次启动会构建后端镜像与前端静态资源，并自动创建数据库、字典和管理员账号。启动完成后打开：
+
+- 地址：**http://localhost:8088**
+- 账号：**admin / Admin@12345**（首次登录必须修改密码）
+
+常用命令：
+
+```bash
+docker compose ps                 # 查看状态
+docker compose logs -f backend    # 查看后端日志
+docker compose down               # 停止（保留数据）
+docker compose down -v            # 停止并清空数据库与附件
+```
+
+自定义端口或管理员：在根目录创建 `.env`：
+
+```env
+APP_PORT=8088
+BOOTSTRAP_ADMIN_PASSWORD=YourStrongPassword
+```
+
+> 一键启动使用本地附件存储；使用 MinIO/S3 可加 `--profile minio` 并设置 `STORAGE_TYPE=minio`。
+>
+> 如果之前启动过并修改过管理员密码，请使用修改后的密码；忘记密码时可执行 `docker compose down -v` 清空本地数据后重新启动。
+
+## 本地开发（热更新）
+
+以下方式用于改代码后热更新。请先执行 `docker compose down` 停掉一键启动的容器，避免数据库被同时写入。
+
+### 环境要求
+
+- JDK 21、Maven 3.9+（仓库自带 `backend/mvnw`，首次会下载 Maven）
+- Node.js >= 20、pnpm >= 9
+- Docker Desktop / Docker Engine（用于 PostgreSQL、Redis）
+
+### 1. 启动基础设施
+
+```bash
+docker compose -p pmsdev up -d postgres redis
+```
+
+需要 MinIO 时（可选）：`docker compose -p pmsdev --profile minio up -d`。
+
+### 2. 启动后端
+
+```bash
+cd backend
+# 无对象存储时使用本地附件目录：
+export STORAGE_TYPE=local
+export STORAGE_LOCAL_DIR=./data/attachments
+./mvnw spring-boot:run
+```
+
+Windows PowerShell：
+
+```powershell
+$env:STORAGE_TYPE="local"
+$env:STORAGE_LOCAL_DIR=".\data\attachments"
+.\mvnw.cmd spring-boot:run
+```
+
+后端默认连接 `localhost:5432`（pms/pms/pms）与 `localhost:6379`。Flyway 自动建表与初始化字典。
+
+首次启动会按环境变量创建系统管理员：
+
+- `BOOTSTRAP_ADMIN_USERNAME`（默认 `admin`）
+- `BOOTSTRAP_ADMIN_PASSWORD`（默认 `Admin@12345`）
+- 首次登录会被强制修改密码
+
+### 3. 启动前端
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+访问 http://localhost:5173 ，Vite 将 `/api` 代理到 `http://localhost:8080`。
+如后端端口不同：`VITE_API_TARGET=http://127.0.0.1:8081 pnpm dev`。
+
+### 验证命令
+
+```bash
+cd frontend
+pnpm typecheck
+pnpm test
+pnpm lint
+pnpm build
+
+cd ../backend
+./mvnw test        # 单元测试
+./mvnw -DskipTests package
+```
+
+## 生产部署
+
+1. `cp deploy/.env.example deploy/.env`，修改所有密码/密钥。
+2. 准备 TLS 证书到 `deploy/certs/fullchain.pem`、`deploy/certs/privkey.pem`；测试环境可执行 `deploy/scripts/gen-self-signed-cert.sh`。
+3. 启动：
+
+```bash
+# 使用对象存储（MinIO/S3）
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env --profile minio up -d --build
+
+# 或单机本地附件存储（无需 MinIO）
+STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+```
+
+4. 访问 `https://<host>/`，使用 `deploy/.env` 中的管理员账号登录并立即改密。
+
+详见 [docs/ops-manual.md](docs/ops-manual.md)。
+
+## 权限模型（摘要）
+
+| 角色 | 范围 | 能力 |
+| --- | --- | --- |
+| SYS_ADMIN | 全局 | 用户、字典、模板、参数、全部项目 |
+| PROJECT_ADMIN | 全局 | 全部项目读写（不含系统管理） |
+| 项目 OWNER | 单项目 | 全部项目操作、成员/负责人/归档 |
+| 项目 MANAGER | 单项目 | 项目编辑、成员管理、节点创建/删除 |
+| 项目 MEMBER | 单项目 | 查看；编辑/完成自己负责的节点汇报；上传附件 |
+| 项目 VIEWER | 单项目 | 只读 |
+| 公开项目 | 登录用户 | 可读 |
+
+私有项目非成员统一返回 404，避免泄露存在性。
+
+## 关键实现说明
+
+- 日期统一使用 `LocalDate` / `dayjs(date, 'YYYY-MM-DD')`，不改用 `new Date('YYYY-MM-DD')`，避免时区偏移一天。
+- 项目进度在节点新增、删除、状态变化时与节点变更同事务重算；`CANCELED` 节点不计入分母。
+- 时间轴只取视野内交集项目与视野内节点，硬上限 200 项目 / 2000 节点，超出返回 `truncated=true`。
+- 筛选、视野、选中项目/节点全部镜像到 URL query，刷新与前进/后退可恢复。
+- 附件下载经后端鉴权后流式返回，不发放对象存储预签名 URL。
+
+### 与最初计划的两点差异
+
+1. **附件存储**：MinIO 官方公共镜像/二进制在当前网络环境已不可分发。因此保留 MinIO/S3 SDK 作为默认实现，同时增加 `STORAGE_TYPE=local` 文件系统后端，保证单机可部署；`deploy/docker-compose.prod.yml` 中 MinIO 改为可选 profile。
+2. **创建者与负责人**：创建项目时选定的负责人获得 `OWNER` 成员角色；若创建者与负责人不同，创建者加入为 `MANAGER`，避免同一项目出现多个 OWNER 导致转让语义不清。
+
+## V1 范围外
+
+拖拽调整节点日期、节点依赖、审批流、工时、Excel 导入导出、邮件/企业微信推送。仅保留 `NotificationChannel` 接口与模板版本化作为扩展点。
+
+## 文档
+
+- [系统使用手册](docs/user-manual.md)
+- [API 速查](docs/api.md)
+- [运维手册](docs/ops-manual.md)
+- [UAT 验收清单](docs/uat-checklist.md)

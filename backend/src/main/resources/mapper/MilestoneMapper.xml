@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.pms.milestone.mapper.MilestoneMapper">
+
+  <select id="findForTimeline" resultType="com.company.pms.milestone.domain.Milestone">
+    SELECT m.*
+    FROM milestones m
+    WHERE m.planned_date BETWEEN #{from} AND #{to}
+      AND m.project_id IN
+      <foreach collection="projectIds" item="pid" open="(" separator="," close=")">
+        #{pid}
+      </foreach>
+    ORDER BY m.planned_date ASC, m.id ASC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

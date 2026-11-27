@@ -1,0 +1,71 @@
+:root {
+  --pms-bg: #f5f7fb;
+  --pms-border: #e5e7eb;
+  --pms-primary: #6366f1;
+  --pms-primary-dark: #4338ca;
+  --pms-text: #1f2937;
+  --pms-muted: #6b7280;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  color: var(--pms-text);
+  background: var(--pms-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--pms-primary);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.el-drawer__body {
+  padding: 16px 20px 20px;
+}
+
+.el-tag {
+  font-weight: 500;
+}
+
+.el-button--primary {
+  --el-button-bg-color: #6366f1;
+  --el-button-border-color: #6366f1;
+  --el-button-hover-bg-color: #7c83f5;
+  --el-button-hover-border-color: #7c83f5;
+  --el-button-active-bg-color: #4f46e5;
+  --el-button-active-border-color: #4f46e5;
+}
+
+.el-progress-bar__outer {
+  background-color: #eef2ff;
+}

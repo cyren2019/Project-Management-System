@@ -1,0 +1,16 @@
+.git
+.github
+.omc
+.env
+deploy/.env
+deploy/certs
+
+frontend/node_modules
+frontend/dist
+frontend/coverage
+backend/target
+backend/.mvn/apache-maven-*
+
+docs
+*.png
+.tmp-*

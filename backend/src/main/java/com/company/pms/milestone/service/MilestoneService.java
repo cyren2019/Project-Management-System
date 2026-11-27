@@ -1,0 +1,293 @@
+package com.company.pms.milestone.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.company.pms.attachment.dto.AttachmentDto;
+import com.company.pms.attachment.service.AttachmentService;
+import com.company.pms.common.BizException;
+import com.company.pms.common.dto.DictRef;
+import com.company.pms.common.dto.UserRef;
+import com.company.pms.common.enums.DictCategory;
+import com.company.pms.common.enums.MilestoneStatus;
+import com.company.pms.common.enums.NotificationType;
+import com.company.pms.common.enums.ProjectStatus;
+import com.company.pms.dictionary.domain.DictItem;
+import com.company.pms.dictionary.service.DictionaryService;
+import com.company.pms.milestone.domain.Milestone;
+import com.company.pms.milestone.dto.CreateMilestoneRequest;
+import com.company.pms.milestone.dto.MilestoneDetailDto;
+import com.company.pms.milestone.dto.MilestoneDto;
+import com.company.pms.milestone.dto.MilestonePermissions;
+import com.company.pms.milestone.dto.MilestoneProjectRef;
+import com.company.pms.milestone.dto.MilestoneStatusRequest;
+import com.company.pms.milestone.dto.UpdateMilestoneRequest;
+import com.company.pms.milestone.mapper.MilestoneMapper;
+import com.company.pms.notification.service.NotificationService;
+import com.company.pms.project.domain.Project;
+import com.company.pms.project.service.ProjectService;
+import com.company.pms.security.ProjectAccessService;
+import com.company.pms.security.SecurityUtils;
+import com.company.pms.user.domain.User;
+import com.company.pms.user.mapper.UserMapper;
+import com.company.pms.user.service.UserService;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+@Service
+@RequiredArgsConstructor
+public class MilestoneService {
+
+    private final MilestoneMapper milestoneMapper;
+    private final ProjectService projectService;
+    private final ProjectAccessService accessService;
+    private final DictionaryService dictionaryService;
+    private final UserService userService;
+    private final UserMapper userMapper;
+    private final AttachmentService attachmentService;
+    private final NotificationService notificationService;
+    private final Clock clock;
+
+    public List<MilestoneDto> listByProject(Long projectId) {
+        accessService.requireReadable(projectId);
+        List<Milestone> milestones = milestoneMapper.selectList(new LambdaQueryWrapper<Milestone>()
+                .eq(Milestone::getProjectId, projectId)
+                .orderByAsc(Milestone::getPlannedDate)
+                .orderByAsc(Milestone::getId));
+        Map<Long, User> owners = loadUsers(milestones.stream().map(Milestone::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<String, DictItem> types = dictionaryService
+                .listByCategory(DictCategory.MILESTONE_TYPE, false).stream()
+                .collect(Collectors.toMap(DictItem::getCode, Function.identity(), (a, b) -> a));
+        LocalDate today = LocalDate.now(clock);
+        return milestones.stream().map(m -> toDto(m, owners, types, today)).toList();
+    }
+
+    public MilestoneDetailDto detail(Long id) {
+        Milestone milestone = requireMilestone(id);
+        Project project = accessService.requireProject(milestone.getProjectId());
+        if (!accessService.canRead(project)) {
+            throw BizException.notFound("?????");
+        }
+        return toDetail(milestone, project);
+    }
+
+    @Transactional
+    public MilestoneDetailDto create(Long projectId, CreateMilestoneRequest request) {
+        Project project = accessService.requireManageable(projectId);
+        ensureProjectActive(project);
+        dictType(request.typeCode());
+        Long ownerId = request.ownerId() == null ? project.getOwnerId() : request.ownerId();
+        User owner = userService.requireActiveById(ownerId);
+
+        Milestone milestone = new Milestone();
+        milestone.setProjectId(projectId);
+        milestone.setName(request.name().trim());
+        milestone.setTypeCode(request.typeCode());
+        milestone.setPlannedDate(request.plannedDate());
+        milestone.setImportance(request.importance() == null ? 3 : request.importance());
+        milestone.setStatus(MilestoneStatus.PENDING.name());
+        milestone.setOwnerId(owner.getId());
+        milestone.setAchievements(trimToNull(request.achievements()));
+        milestone.setRecentWork(trimToNull(request.recentWork()));
+        milestone.setNextPlan(trimToNull(request.nextPlan()));
+        milestone.setCreatedBy(SecurityUtils.currentUserId());
+        milestone.setVersion(0);
+        milestoneMapper.insert(milestone);
+        projectService.recalculateProgress(projectId);
+
+        if (!Objects.equals(owner.getId(), SecurityUtils.currentUserId())) {
+            notificationService.send(owner.getId(), NotificationType.MILESTONE_ASSIGNED,
+                    "???????", "???" + project.getName() + "?????" + milestone.getName()
+                            + "?????????? " + milestone.getPlannedDate(),
+                    projectId, milestone.getId(),
+                    "/?project=" + projectId + "&milestone=" + milestone.getId(), null);
+        }
+        return toDetail(milestoneMapper.selectById(milestone.getId()),
+                accessService.requireProject(projectId));
+    }
+
+    @Transactional
+    public MilestoneDetailDto update(Long id, UpdateMilestoneRequest request) {
+        Milestone milestone = requireMilestone(id);
+        Project project = accessService.requireProject(milestone.getProjectId());
+        if (!accessService.canRead(project)) {
+            throw BizException.notFound("?????");
+        }
+        ensureProjectActive(project);
+        boolean manager = accessService.canManage(project);
+        if (!manager && !accessService.canReportOnMilestone(project, milestone)) {
+            throw BizException.forbidden("???????");
+        }
+        MilestoneStatus previousStatus = MilestoneStatus.valueOf(milestone.getStatus());
+        Long previousOwner = milestone.getOwnerId();
+
+        if (manager) {
+            dictType(request.typeCode());
+            Long ownerId = request.ownerId() == null ? project.getOwnerId() : request.ownerId();
+            userService.requireActiveById(ownerId);
+            milestone.setName(request.name().trim());
+            milestone.setTypeCode(request.typeCode());
+            milestone.setPlannedDate(request.plannedDate());
+            milestone.setImportance(request.importance() == null ? 3 : request.importance());
+            milestone.setOwnerId(ownerId);
+            if (request.status() != null) {
+                applyStatus(milestone, request.status(), request.completedDate());
+            }
+        } else {
+            if (request.status() == MilestoneStatus.CANCELED) {
+                throw BizException.forbidden("???????????");
+            }
+            if (request.status() != null) {
+                applyStatus(milestone, request.status(), request.completedDate());
+            }
+        }
+        milestone.setAchievements(trimToNull(request.achievements()));
+        milestone.setRecentWork(trimToNull(request.recentWork()));
+        milestone.setNextPlan(trimToNull(request.nextPlan()));
+        milestone.setVersion(request.version());
+        if (milestoneMapper.updateById(milestone) == 0) {
+            throw BizException.versionConflict();
+        }
+        if (previousStatus != MilestoneStatus.valueOf(milestone.getStatus())) {
+            projectService.recalculateProgress(project.getId());
+        }
+        if (manager && !Objects.equals(previousOwner, milestone.getOwnerId())
+                && !Objects.equals(milestone.getOwnerId(), SecurityUtils.currentUserId())) {
+            notificationService.send(milestone.getOwnerId(), NotificationType.MILESTONE_ASSIGNED,
+                    "???????", "???" + project.getName() + "?????" + milestone.getName()
+                            + "?????????? " + milestone.getPlannedDate(),
+                    project.getId(), milestone.getId(),
+                    "/?project=" + project.getId() + "&milestone=" + milestone.getId(), null);
+        }
+        return toDetail(milestoneMapper.selectById(id), accessService.requireProject(project.getId()));
+    }
+
+    @Transactional
+    public MilestoneDetailDto patchStatus(Long id, MilestoneStatusRequest request) {
+        Milestone milestone = requireMilestone(id);
+        Project project = accessService.requireProject(milestone.getProjectId());
+        if (!accessService.canRead(project)) {
+            throw BizException.notFound("?????");
+        }
+        ensureProjectActive(project);
+        if (request.status() == MilestoneStatus.CANCELED && !accessService.canManage(project)) {
+            throw BizException.forbidden("???????????");
+        }
+        if (!accessService.canReportOnMilestone(project, milestone)) {
+            throw BizException.forbidden("???????");
+        }
+        applyStatus(milestone, request.status(), request.completedDate());
+        if (request.version() != null) {
+            milestone.setVersion(request.version());
+        }
+        if (milestoneMapper.updateById(milestone) == 0) {
+            throw BizException.versionConflict();
+        }
+        projectService.recalculateProgress(project.getId());
+        return toDetail(milestoneMapper.selectById(id), project);
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Milestone milestone = requireMilestone(id);
+        Project project = accessService.requireManageable(milestone.getProjectId());
+        ensureProjectActive(project);
+        attachmentService.deleteObjectsForMilestone(id);
+        milestoneMapper.deleteById(id);
+        projectService.recalculateProgress(project.getId());
+    }
+
+    private Milestone requireMilestone(Long id) {
+        Milestone milestone = milestoneMapper.selectById(id);
+        if (milestone == null) {
+            throw BizException.notFound("?????");
+        }
+        return milestone;
+    }
+
+    private void ensureProjectActive(Project project) {
+        if (ProjectStatus.ARCHIVED.name().equals(project.getStatus())) {
+            throw BizException.badRequest("????????");
+        }
+    }
+
+    private void applyStatus(Milestone milestone, MilestoneStatus status, LocalDate completedDate) {
+        milestone.setStatus(status.name());
+        if (status == MilestoneStatus.DONE) {
+            milestone.setCompletedDate(completedDate == null ? LocalDate.now(clock) : completedDate);
+        } else {
+            milestone.setCompletedDate(null);
+        }
+    }
+
+    private DictRef dictType(String typeCode) {
+        var dto = dictionaryService.requireEnabled(DictCategory.MILESTONE_TYPE, typeCode);
+        return new DictRef(dto.code(), dto.label(), dto.color());
+    }
+
+    private MilestoneDto toDto(Milestone m, Map<Long, User> owners, Map<String, DictItem> types,
+                               LocalDate today) {
+        DictItem type = types.get(m.getTypeCode());
+        User owner = owners.get(m.getOwnerId());
+        return new MilestoneDto(m.getId(), m.getProjectId(), m.getName(),
+                type == null ? new DictRef(m.getTypeCode(), m.getTypeCode(), "#6b7280")
+                        : new DictRef(type.getCode(), type.getLabel(), type.getColor()),
+                m.getPlannedDate(), m.getImportance(), m.getStatus(), m.getCompletedDate(),
+                owner == null ? null : new UserRef(owner.getId(), owner.getDisplayName()),
+                isOverdue(m, today), m.getVersion());
+    }
+
+    private MilestoneDetailDto toDetail(Milestone milestone, Project project) {
+        User owner = milestone.getOwnerId() == null ? null : userMapper.selectById(milestone.getOwnerId());
+        User creator = milestone.getCreatedBy() == null ? null
+                : userMapper.selectById(milestone.getCreatedBy());
+        DictItem type = dictionaryService.findByCode(DictCategory.MILESTONE_TYPE, milestone.getTypeCode());
+        List<AttachmentDto> attachments = attachmentService.listForMilestone(milestone.getId());
+        boolean report = accessService.canReportOnMilestone(project, milestone);
+        boolean manage = accessService.canManage(project);
+        MilestonePermissions permissions = new MilestonePermissions(manage, manage, report, report, report);
+        return new MilestoneDetailDto(
+                milestone.getId(), milestone.getName(),
+                type == null ? new DictRef(milestone.getTypeCode(), milestone.getTypeCode(), "#6b7280")
+                        : new DictRef(type.getCode(), type.getLabel(), type.getColor()),
+                milestone.getPlannedDate(), milestone.getImportance(), milestone.getStatus(),
+                milestone.getCompletedDate(),
+                owner == null ? null : new UserRef(owner.getId(), owner.getDisplayName()),
+                isOverdue(milestone, LocalDate.now(clock)),
+                new MilestoneProjectRef(project.getId(), project.getName(), project.getStatus(),
+                        project.getTypeCode()),
+                milestone.getAchievements(), milestone.getRecentWork(), milestone.getNextPlan(),
+                attachments,
+                creator == null ? null : new UserRef(creator.getId(), creator.getDisplayName()),
+                milestone.getCreatedAt(), milestone.getUpdatedAt(), milestone.getVersion(),
+                permissions);
+    }
+
+    private boolean isOverdue(Milestone milestone, LocalDate today) {
+        return MilestoneStatus.PENDING.name().equals(milestone.getStatus())
+                && milestone.getPlannedDate() != null
+                && milestone.getPlannedDate().isBefore(today);
+    }
+
+    private Map<Long, User> loadUsers(Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return new HashMap<>();
+        }
+        return userMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
+    }
+
+    private String trimToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
+    }
+}

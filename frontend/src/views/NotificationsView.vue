@@ -1,0 +1,287 @@
+<template>
+  <div class="page" v-loading="store.loading">
+    <div class="page-head">
+      <div>
+        <div class="page-title">通知中心</div>
+        <div class="page-sub">项目成员变更、节点指派与到期提醒</div>
+      </div>
+      <div class="head-actions">
+        <el-switch
+          v-model="store.unreadOnly"
+          active-text="仅看未读"
+          @change="resetAndLoad"
+        />
+        <el-button :disabled="store.unreadCount === 0" @click="markAll">全部已读</el-button>
+        <el-button :icon="Refresh" @click="reload">刷新</el-button>
+      </div>
+    </div>
+
+    <div class="notice-list">
+      <div
+        v-for="item in store.items"
+        :key="item.id"
+        class="notice-card"
+        :class="{ unread: !item.readAt, disabled: item.milestoneDeleted }"
+        @click="open(item)"
+      >
+        <div class="notice-icon" :class="item.type.toLowerCase()">
+          <el-icon>
+            <Bell v-if="item.type === 'MILESTONE_DUE_SOON' || item.type === 'MILESTONE_OVERDUE'" />
+            <UserFilled v-else-if="item.type === 'PROJECT_MEMBER_ADDED'" />
+            <Flag v-else />
+          </el-icon>
+        </div>
+        <div class="notice-main">
+          <div class="notice-title">
+            {{ item.title }}
+            <el-tag size="small" effect="plain" type="info">
+              {{ NOTIFICATION_TYPE_LABELS[item.type] }}
+            </el-tag>
+            <el-tag v-if="item.milestoneDeleted" size="small" type="warning" effect="plain">
+              节点已删除
+            </el-tag>
+            <span v-if="!item.readAt" class="unread-dot" />
+          </div>
+          <div class="notice-body">{{ item.body }}</div>
+          <div class="notice-time">{{ formatDateTime(item.createdAt) }}</div>
+        </div>
+        <div class="notice-side">
+          <el-button
+            v-if="!item.readAt"
+            text
+            size="small"
+            @click.stop="markRead(item.id)"
+          >
+            标记已读
+          </el-button>
+        </div>
+      </div>
+
+      <el-empty v-if="!store.items.length && !store.loading" description="暂无通知" />
+    </div>
+
+    <div v-if="store.total > pageSize" class="pager">
+      <el-pagination
+        v-model:current-page="page"
+        :page-size="pageSize"
+        :total="store.total"
+        layout="prev, pager, next"
+        @current-change="loadPage"
+      />
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Bell, Flag, Refresh, UserFilled } from '@element-plus/icons-vue'
+import { useNotificationStore } from '@/stores/notifications'
+import { errorMessage } from '@/api/http'
+import { NOTIFICATION_TYPE_LABELS } from '@/constants'
+import type { NotificationItem } from '@/types'
+
+const router = useRouter()
+const store = useNotificationStore()
+
+const page = ref(1)
+const pageSize = 20
+
+async function reload() {
+  page.value = 1
+  try {
+    await store.load(1, pageSize)
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+async function loadPage(next: number) {
+  page.value = next
+  try {
+    await store.load(next, pageSize)
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+function resetAndLoad() {
+  void reload()
+}
+
+async function markAll() {
+  try {
+    await store.markAllRead()
+    ElMessage.success('已全部标记为已读')
+    await store.load(page.value, pageSize)
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+async function markRead(id: number) {
+  try {
+    await store.markRead(id)
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+async function open(item: NotificationItem) {
+  if (item.milestoneDeleted) {
+    ElMessage.warning('该通知指向的节点已被删除')
+    return
+  }
+  if (!item.readAt) {
+    await markRead(item.id)
+  }
+  if (item.milestoneId) {
+    const query: Record<string, string> = { milestone: String(item.milestoneId) }
+    if (item.projectId != null) {
+      query.project = String(item.projectId)
+    }
+    await router.push({ path: '/', query })
+    return
+  }
+  if (item.projectId != null) {
+    await router.push({ path: '/', query: { project: String(item.projectId) } })
+  }
+}
+
+function formatDateTime(value?: string | null) {
+  return value ? value.replace('T', ' ').slice(0, 16) : '-'
+}
+
+onMounted(reload)
+</script>
+
+<style scoped lang="scss">
+.page {
+  height: 100%;
+  overflow: auto;
+  padding: 20px 24px 32px;
+  background: var(--pms-bg);
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.page-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.notice-card {
+  display: flex;
+  gap: 12px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 14px 16px;
+  border: 1px solid #eef1f6;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.notice-card:hover {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
+.notice-card.unread {
+  border-left: 3px solid #6366f1;
+}
+
+.notice-card.disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.notice-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.notice-icon.milestone_overdue {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.notice-icon.milestone_due_soon {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.notice-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6366f1;
+}
+
+.notice-body {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #4b5563;
+  line-height: 1.6;
+}
+
+.notice-time {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.notice-side {
+  flex: 0 0 auto;
+}
+
+.pager {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

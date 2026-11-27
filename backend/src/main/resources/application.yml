@@ -1,0 +1,90 @@
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: ${SESSION_TTL:8h}
+      cookie:
+        name: PMS_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+spring:
+  application:
+    name: pms-backend
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:pms}
+    username: ${DB_USER:pms}
+    password: ${DB_PASSWORD:pms}
+    hikari:
+      maximum-pool-size: 20
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+  session:
+    redis:
+      namespace: pms:session
+      flush-mode: immediate
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_MB:50}MB
+      max-request-size: 55MB
+  jackson:
+    default-property-inclusion: non_absent
+    time-zone: ${APP_TIMEZONE:Asia/Shanghai}
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  timezone: ${APP_TIMEZONE:Asia/Shanghai}
+  upload-max-mb: ${UPLOAD_MAX_MB:50}
+  bootstrap-admin:
+    username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin@12345}
+    display-name: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:系统管理员}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    bucket: ${MINIO_BUCKET:pms-attachments}
+  storage:
+    # minio = any S3-compatible endpoint; local = filesystem on the app server
+    type: ${STORAGE_TYPE:minio}
+    local-dir: ${STORAGE_LOCAL_DIR:/data/attachments}
+
+springdoc:
+  api-docs:
+    enabled: ${OPENAPI_ENABLED:true}
+  swagger-ui:
+    enabled: ${OPENAPI_ENABLED:true}
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  level:
+    com.company.pms: INFO
+    org.springframework.security: WARN
