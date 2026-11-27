@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="visible"
-    :title="isEdit ? '编辑节点' : '新建节点'"
+    title="新建节点"
     width="640px"
     append-to-body
     destroy-on-close
@@ -51,29 +51,6 @@
             <el-rate v-model="form.importance" :max="5" show-score score-template="{value} 星" />
           </el-form-item>
         </el-col>
-
-        <el-col v-if="isEdit" :span="12">
-          <el-form-item label="节点状态">
-            <el-select v-model="form.status" style="width: 100%">
-              <el-option
-                v-for="item in MILESTONE_STATUS_OPTIONS"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
-          </el-form-item>
-        </el-col>
-        <el-col v-if="isEdit && form.status === 'DONE'" :span="12">
-          <el-form-item label="完成日期">
-            <el-date-picker
-              v-model="form.completedDate"
-              type="date"
-              value-format="YYYY-MM-DD"
-              style="width: 100%"
-            />
-          </el-form-item>
-        </el-col>
       </el-row>
 
       <el-form-item label="达成成果">
@@ -90,7 +67,7 @@
     <template #footer>
       <el-button @click="close">取消</el-button>
       <el-button type="primary" :loading="saving" @click="submit">
-        {{ isEdit ? '保存' : '创建节点' }}
+        创建节点
       </el-button>
     </template>
   </el-dialog>
@@ -104,9 +81,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
 import { ApiError, errorMessage } from '@/api/http'
 import { todayString } from '@/utils/date'
-import { MILESTONE_STATUS_OPTIONS } from '@/constants'
 import UserSelect from '@/components/common/UserSelect.vue'
-import type { MilestoneDetail, MilestoneStatus } from '@/types'
 
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
@@ -123,16 +98,12 @@ const visible = computed({
   }
 })
 
-const isEdit = computed(() => workspace.milestoneDialogEdit !== null)
-
 const form = reactive({
   name: '',
   typeCode: '',
   plannedDate: todayString(),
   importance: 3,
   ownerId: null as number | null,
-  status: 'PENDING' as MilestoneStatus,
-  completedDate: null as string | null,
   achievements: '',
   recentWork: '',
   nextPlan: ''
@@ -144,36 +115,21 @@ const rules: FormRules = {
   plannedDate: [{ required: true, message: '请选择计划日期', trigger: 'change' }]
 }
 
-function resetForm(milestone: MilestoneDetail | null) {
-  if (milestone) {
-    form.name = milestone.name
-    form.typeCode = milestone.type.code
-    form.plannedDate = milestone.plannedDate
-    form.importance = milestone.importance
-    form.ownerId = milestone.owner?.id ?? null
-    form.status = milestone.status
-    form.completedDate = milestone.completedDate ?? null
-    form.achievements = milestone.achievements ?? ''
-    form.recentWork = milestone.recentWork ?? ''
-    form.nextPlan = milestone.nextPlan ?? ''
-  } else {
-    form.name = ''
-    form.typeCode = dictionaries.milestoneTypes[0]?.code ?? ''
-    form.plannedDate = todayString()
-    form.importance = 3
-    form.ownerId = null
-    form.status = 'PENDING'
-    form.completedDate = null
-    form.achievements = ''
-    form.recentWork = ''
-    form.nextPlan = ''
-  }
+function resetForm() {
+  form.name = ''
+  form.typeCode = dictionaries.milestoneTypes[0]?.code ?? ''
+  form.plannedDate = todayString()
+  form.importance = 3
+  form.ownerId = null
+  form.achievements = ''
+  form.recentWork = ''
+  form.nextPlan = ''
   formRef.value?.clearValidate()
 }
 
 watch(() => workspace.milestoneDialogOpen, (open) => {
   if (open) {
-    resetForm(workspace.milestoneDialogEdit)
+    resetForm()
     void dictionaries.load()
   }
 }, { immediate: true })
@@ -187,7 +143,6 @@ async function submit() {
     return
   }
   saving.value = true
-  const wasEdit = workspace.milestoneDialogEdit !== null
   try {
     const base = {
       name: form.name.trim(),
@@ -199,18 +154,8 @@ async function submit() {
       recentWork: form.recentWork || null,
       nextPlan: form.nextPlan || null
     }
-    let saved: MilestoneDetail
-    if (workspace.milestoneDialogEdit) {
-      saved = await milestoneApi.update(workspace.milestoneDialogEdit.id, {
-        ...base,
-        status: form.status,
-        completedDate: form.completedDate,
-        version: workspace.milestoneDialogEdit.version
-      })
-    } else {
-      saved = await milestoneApi.create(workspace.milestoneDialogProjectId, base)
-    }
-    ElMessage.success(wasEdit ? '节点已保存' : '节点已创建')
+    const saved = await milestoneApi.create(workspace.milestoneDialogProjectId, base)
+    ElMessage.success('节点已创建')
     close()
     await workspace.refreshAfterMilestoneChange(saved.id)
   } catch (error) {

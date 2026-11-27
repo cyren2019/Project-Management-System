@@ -89,7 +89,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const editingProject = ref<ProjectDetail | null>(null)
   const milestoneDialogOpen = ref(false)
   const milestoneDialogProjectId = ref<number | null>(null)
-  const milestoneDialogEdit = ref<MilestoneDetail | null>(null)
+
 
   const allowUserCreateProject = ref(true)
 
@@ -357,20 +357,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   function openCreateMilestone(projectId: number) {
     milestoneDialogProjectId.value = projectId
-    milestoneDialogEdit.value = null
-    milestoneDialogOpen.value = true
-  }
-
-  function openEditMilestone(milestone: MilestoneDetail) {
-    milestoneDialogProjectId.value = milestone.project.id
-    milestoneDialogEdit.value = milestone
     milestoneDialogOpen.value = true
   }
 
   function closeMilestoneDialog() {
     milestoneDialogOpen.value = false
     milestoneDialogProjectId.value = null
-    milestoneDialogEdit.value = null
   }
 
   function hydrateFromQuery(query: LocationQuery) {
@@ -430,7 +422,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     editingProject,
     milestoneDialogOpen,
     milestoneDialogProjectId,
-    milestoneDialogEdit,
     allowUserCreateProject,
     selectedRow,
     selectedProjectName,
@@ -459,7 +450,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     openEditProject,
     closeProjectDialog,
     openCreateMilestone,
-    openEditMilestone,
     closeMilestoneDialog,
     hydrateFromQuery,
     buildQuery
