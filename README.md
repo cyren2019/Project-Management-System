@@ -111,7 +111,8 @@ pnpm install
 pnpm dev
 ```
 
-访问 http://localhost:5173 ，Vite 将 `/api` 代理到 `http://localhost:8080`。
+访问 http://localhost:8088 ，Vite 将 `/api` 代理到 `http://localhost:8080`。
+开发端口与容器部署（Nginx 的 `APP_PORT`）保持一致，两者不要同时启动。
 如后端端口不同：`VITE_API_TARGET=http://127.0.0.1:8081 pnpm dev`。
 
 ### 验证命令
