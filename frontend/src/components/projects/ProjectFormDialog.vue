@@ -106,6 +106,43 @@
         </el-col>
 
         <el-col :span="24">
+          <el-form-item :label="t('project.folder')">
+            <el-select
+              v-model="form.folderName"
+              filterable
+              allow-create
+              default-first-option
+              clearable
+              :placeholder="t('project.folderPlaceholder')"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="folder in workspace.folders"
+                :key="folder.id"
+                :label="folder.name"
+                :value="folder.name"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+
+        <el-col :span="24">
+          <el-form-item :label="t('project.tags')">
+            <el-select
+              v-model="form.tags"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              :reserve-keyword="false"
+              :placeholder="t('project.tagsPlaceholder')"
+              style="width: 100%"
+            />
+            <div class="field-help">{{ t('project.tagsHint', { max: 10, length: 20 }) }}</div>
+          </el-form-item>
+        </el-col>
+
+        <el-col :span="24">
           <el-form-item label="项目描述">
             <el-input
               v-model="form.description"
@@ -202,6 +239,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { projectApi } from '@/api/projects'
 import { templateApi } from '@/api/templates'
@@ -223,6 +261,7 @@ import type {
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const formRef = ref<FormInstance>()
 const templates = ref<Template[]>([])
@@ -261,6 +300,8 @@ const form = reactive({
   visibility: 'PUBLIC' as ProjectVisibility,
   status: 'NOT_STARTED' as ProjectStatus,
   templateId: null as number | null,
+  folderName: '' as string,
+  tags: [] as string[],
   customValues: {} as Record<string, any>
 })
 
@@ -305,6 +346,8 @@ function resetForm(project: ProjectDetail | null) {
     form.visibility = project.visibility
     form.status = project.status
     form.templateId = project.templateId ?? null
+    form.folderName = project.folder?.name ?? ''
+    form.tags = [...(project.tags ?? [])]
     form.customValues = { ...(project.customValues ?? {}) }
   } else {
     form.name = ''
@@ -316,6 +359,8 @@ function resetForm(project: ProjectDetail | null) {
     form.visibility = 'PUBLIC'
     form.status = 'NOT_STARTED'
     form.templateId = null
+    form.folderName = ''
+    form.tags = []
     form.customValues = {}
   }
   formRef.value?.clearValidate()
@@ -357,6 +402,8 @@ async function submit() {
       startDate: form.startDate,
       plannedEndDate: form.plannedEndDate,
       templateId: form.templateId,
+      folderName: form.folderName.trim() || null,
+      tags: form.tags,
       customValues: form.customValues
     }
     let saved: ProjectDetail

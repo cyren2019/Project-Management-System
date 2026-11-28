@@ -81,7 +81,15 @@ const zhCN = {
     detail: '详情',
     empty: '没有符合条件的项目',
     loadMore: '加载更多（已显示 {shown} / 共 {total}）',
-    loadMoreShort: '加载更多'
+    loadMoreShort: '加载更多',
+    private: '私有',
+    overdue: '逾期',
+    ungrouped: '未分组',
+    folder: '目录',
+    folderPlaceholder: '选择或输入新目录',
+    tags: '标签',
+    tagsPlaceholder: '输入后回车添加',
+    tagsHint: '最多 {max} 个，每个不超过 {length} 字'
   },
   auth: {
     login: '登录',

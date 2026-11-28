@@ -238,7 +238,7 @@ const gridStep = computed(() =>
 const trackStyle = computed(() => ({
   width: `${timelineWidth.value}px`,
   '--grid-step': `${gridStep.value}px`,
-  backgroundImage: `linear-gradient(to right, rgba(241, 245, 249, 0.95) 0, rgba(241, 245, 249, 0.95) ${dayWidth.value * 2}px, transparent ${dayWidth.value * 2}px)`,
+  backgroundImage: `linear-gradient(to right, var(--pms-weekend) 0, var(--pms-weekend) ${dayWidth.value * 2}px, transparent ${dayWidth.value * 2}px)`,
   backgroundSize: `${dayWidth.value * 7}px 100%`,
   backgroundPositionX: `${weekendOffsetPx.value}px`,
   backgroundRepeat: 'repeat-x'

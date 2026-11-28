@@ -4,6 +4,7 @@
       <aside class="project-pane">
         <ProjectListPanel
           :projects="workspace.projects"
+          :folders="workspace.folders"
           :total="workspace.projectsTotal"
           :loading="workspace.projectsLoading"
           :has-more="workspace.hasMoreProjects"

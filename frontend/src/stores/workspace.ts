@@ -2,6 +2,7 @@ import { computed, reactive, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { LocationQuery } from 'vue-router'
 import { projectApi } from '@/api/projects'
+import { folderApi } from '@/api/folders'
 import { milestoneApi } from '@/api/milestones'
 import { timelineApi } from '@/api/timeline'
 import { settingApi } from '@/api/settings'
@@ -9,6 +10,7 @@ import type {
   MilestoneDetail,
   MilestoneSummary,
   ProjectDetail,
+  ProjectFolder,
   ProjectListItem,
   TimelineResponse,
   TimelineRow
@@ -73,6 +75,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const projectsLoading = ref(false)
   const projectsPage = ref(1)
   const hasMoreProjects = computed(() => projects.value.length < projectsTotal.value)
+  const folders = ref<ProjectFolder[]>([])
   const timeline = ref<TimelineResponse | null>(null)
   const timelineLoading = ref(false)
   const truncated = ref(false)
@@ -187,8 +190,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
+  async function loadFolders() {
+    try {
+      folders.value = await folderApi.list()
+    } catch {
+      folders.value = []
+    }
+  }
+
   async function loadAll() {
-    await Promise.all([loadProjects(), loadTimeline()])
+    await Promise.all([loadProjects(), loadTimeline(), loadFolders()])
   }
 
   async function loadProjectMilestones(projectId: number) {
@@ -409,6 +420,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     projectsTotal,
     projectsLoading,
     hasMoreProjects,
+    folders,
     timeline,
     timelineLoading,
     truncated,

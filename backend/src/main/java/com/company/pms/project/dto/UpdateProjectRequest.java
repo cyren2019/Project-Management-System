@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 public record UpdateProjectRequest(
@@ -27,6 +28,10 @@ public record UpdateProjectRequest(
         @NotNull(message = "预计结束日期不能为空") LocalDate plannedEndDate,
 
         Long templateId,
+
+        @Size(max = 60, message = "目录名称不能超过 60 字") String folderName,
+
+        List<String> tags,
 
         Map<String, Object> customValues,
 

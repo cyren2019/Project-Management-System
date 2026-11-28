@@ -17,6 +17,7 @@ import com.company.pms.milestone.service.MilestoneService;
 import com.company.pms.project.dto.AddMemberRequest;
 import com.company.pms.project.dto.CreateProjectRequest;
 import com.company.pms.project.dto.ProjectDetailDto;
+import com.company.pms.project.dto.ProjectQuery;
 import com.company.pms.project.dto.UpdateProjectRequest;
 import com.company.pms.project.service.ProjectService;
 import com.company.pms.user.domain.User;
@@ -36,7 +37,7 @@ class ProjectAccessIntegrationTest extends IntegrationTestBase {
         loginAs(owner);
         return projectService.create(new CreateProjectRequest(
                 "集成测试项目", null, "AI", visibility, owner.getId(),
-                LocalDate.now(), LocalDate.now().plusDays(30), null, null));
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null, null, null));
     }
 
     private MilestoneDetailDto createMilestone(ProjectDetailDto project, User owner) {
@@ -74,7 +75,7 @@ class ProjectAccessIntegrationTest extends IntegrationTestBase {
     private UpdateProjectRequest updateRequest(ProjectDetailDto project, String name) {
         return new UpdateProjectRequest(name, null, "AI", ProjectVisibility.PUBLIC,
                 ProjectStatus.IN_PROGRESS, project.startDate(), project.plannedEndDate(),
-                null, null, project.version());
+                null, null, null, null, project.version());
     }
 
     @Test
@@ -92,6 +93,25 @@ class ProjectAccessIntegrationTest extends IntegrationTestBase {
                         new MilestoneStatusRequest(MilestoneStatus.DONE, null, milestone.version())));
 
         assertEquals(ErrorCodes.FORBIDDEN, error.getCode());
+    }
+
+    @Test
+    void folderAndTagsArePersistedAndListed() {
+        User owner = newUser("owner");
+        loginAs(owner);
+        ProjectDetailDto project = projectService.create(new CreateProjectRequest(
+                "带目录的项目", null, "AI", ProjectVisibility.PUBLIC, owner.getId(),
+                LocalDate.now(), LocalDate.now().plusDays(30), null, "研发平台",
+                java.util.List.of("紧急", " 紧急 ", "对外"), null));
+
+        assertEquals("研发平台", project.folder().name());
+        assertEquals(java.util.List.of("紧急", "对外"), project.tags());
+
+        var items = projectService.list(new ProjectQuery(null, null, null, null, null, 1, 50, false))
+                .items();
+        var item = items.stream().filter(i -> i.id().equals(project.id())).findFirst().orElseThrow();
+        assertEquals("研发平台", item.folder().name());
+        assertEquals(java.util.List.of("紧急", "对外"), item.tags());
     }
 
     @Test

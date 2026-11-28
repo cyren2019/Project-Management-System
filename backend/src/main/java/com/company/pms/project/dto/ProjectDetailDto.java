@@ -22,6 +22,8 @@ public record ProjectDetailDto(
         Long templateId,
         String templateName,
         Map<String, Object> customValues,
+        ProjectFolderDto folder,
+        java.util.List<String> tags,
         Integer progress,
         Integer milestoneTotal,
         Integer milestoneDone,

@@ -100,6 +100,12 @@ export interface ProjectMember {
   joinedAt?: string | null
 }
 
+export interface ProjectFolder {
+  id: number
+  name: string
+  sortOrder?: number
+}
+
 export interface ProjectListItem {
   id: number
   name: string
@@ -115,6 +121,8 @@ export interface ProjectListItem {
   milestoneTotal: number
   milestoneDone: number
   overdue: boolean
+  folder?: ProjectFolder | null
+  tags: string[]
   createdAt?: string | null
 }
 
@@ -133,6 +141,8 @@ export interface ProjectDetail {
   templateId?: number | null
   templateName?: string | null
   customValues: Record<string, unknown>
+  folder?: ProjectFolder | null
+  tags: string[]
   progress: number
   milestoneTotal: number
   milestoneDone: number
@@ -312,6 +322,8 @@ export interface CreateProjectPayload {
   startDate: string
   plannedEndDate: string
   templateId?: number | null
+  folderName?: string | null
+  tags?: string[]
   customValues: Record<string, unknown>
 }
 

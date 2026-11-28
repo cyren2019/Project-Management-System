@@ -4,6 +4,7 @@ import com.company.pms.common.dto.DictRef;
 import com.company.pms.common.dto.UserRef;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record ProjectListItemDto(
         Long id,
@@ -20,5 +21,7 @@ public record ProjectListItemDto(
         Integer milestoneTotal,
         Integer milestoneDone,
         boolean overdue,
+        ProjectFolderDto folder,
+        List<String> tags,
         OffsetDateTime createdAt) {
 }

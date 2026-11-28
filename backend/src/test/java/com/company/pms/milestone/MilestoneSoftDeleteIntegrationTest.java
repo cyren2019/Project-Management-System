@@ -41,7 +41,7 @@ class MilestoneSoftDeleteIntegrationTest extends IntegrationTestBase {
         loginAs(owner);
         ProjectDetailDto project = projectService.create(new CreateProjectRequest(
                 "集成测试项目", null, "AI", ProjectVisibility.PUBLIC, owner.getId(),
-                LocalDate.now(), LocalDate.now().plusDays(30), null, null));
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null, null, null));
         MilestoneDetailDto milestone = milestoneService.create(project.id(),
                 new CreateMilestoneRequest("节点A", "REPORT", LocalDate.now(), 3,
                         owner.getId(), null, null, null));
@@ -71,7 +71,7 @@ class MilestoneSoftDeleteIntegrationTest extends IntegrationTestBase {
         loginAs(owner);
         ProjectDetailDto project = projectService.create(new CreateProjectRequest(
                 "集成测试项目", null, "AI", ProjectVisibility.PUBLIC, owner.getId(),
-                LocalDate.now(), LocalDate.now().plusDays(30), null, null));
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null, null, null));
         MilestoneDetailDto milestone = milestoneService.create(project.id(),
                 new CreateMilestoneRequest("节点B", "REPORT", LocalDate.now(), 3,
                         owner.getId(), null, null, null));
@@ -95,7 +95,7 @@ class MilestoneSoftDeleteIntegrationTest extends IntegrationTestBase {
         loginAs(owner);
         ProjectDetailDto project = projectService.create(new CreateProjectRequest(
                 "集成测试项目", null, "AI", ProjectVisibility.PUBLIC, owner.getId(),
-                LocalDate.now(), LocalDate.now().plusDays(30), null, null));
+                LocalDate.now(), LocalDate.now().plusDays(30), null, null, null, null));
         MilestoneDetailDto milestone = milestoneService.create(project.id(),
                 new CreateMilestoneRequest("节点C", "REPORT", LocalDate.now(), 3,
                         owner.getId(), null, null, null));

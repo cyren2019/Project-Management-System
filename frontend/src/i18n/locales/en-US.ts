@@ -80,7 +80,15 @@ const enUS: MessageSchema = {
     detail: 'Details',
     empty: 'No matching projects',
     loadMore: 'Load more ({shown} of {total} shown)',
-    loadMoreShort: 'Load more'
+    loadMoreShort: 'Load more',
+    private: 'Private',
+    overdue: 'Overdue',
+    ungrouped: 'Ungrouped',
+    folder: 'Folder',
+    folderPlaceholder: 'Pick or type a new folder',
+    tags: 'Tags',
+    tagsPlaceholder: 'Type and press Enter',
+    tagsHint: 'Up to {max} tags, {length} characters each'
   },
   auth: {
     login: 'Sign in',

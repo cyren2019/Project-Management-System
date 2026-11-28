@@ -7,6 +7,8 @@ import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.PageResult;
 import com.company.pms.common.dto.DictRef;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.company.pms.common.dto.UserRef;
 import com.company.pms.common.enums.DictCategory;
 import com.company.pms.common.enums.NotificationType;
@@ -19,11 +21,13 @@ import com.company.pms.milestone.domain.MilestoneStats;
 import com.company.pms.milestone.mapper.MilestoneMapper;
 import com.company.pms.notification.service.NotificationService;
 import com.company.pms.project.domain.Project;
+import com.company.pms.project.domain.ProjectFolder;
 import com.company.pms.project.domain.ProjectMember;
 import com.company.pms.project.dto.AddMemberRequest;
 import com.company.pms.project.dto.CreateProjectRequest;
 import com.company.pms.project.dto.MemberDto;
 import com.company.pms.project.dto.ProjectDetailDto;
+import com.company.pms.project.dto.ProjectFolderDto;
 import com.company.pms.project.dto.ProjectListItemDto;
 import com.company.pms.project.dto.ProjectPermissions;
 import com.company.pms.project.dto.ProjectQuery;
@@ -31,6 +35,7 @@ import com.company.pms.project.dto.ProjectStatusRequest;
 import com.company.pms.project.dto.TransferOwnerRequest;
 import com.company.pms.project.dto.UpdateMemberRequest;
 import com.company.pms.project.dto.UpdateProjectRequest;
+import com.company.pms.project.mapper.ProjectFolderMapper;
 import com.company.pms.project.mapper.ProjectMapper;
 import com.company.pms.project.mapper.ProjectMemberMapper;
 import com.company.pms.security.ProjectAccessService;
@@ -50,6 +55,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,8 +71,13 @@ import org.springframework.util.StringUtils;
 @RequiredArgsConstructor
 public class ProjectService {
 
+    private static final int MAX_TAGS = 10;
+    private static final int MAX_TAG_LENGTH = 20;
+
     private final ProjectMapper projectMapper;
     private final ProjectMemberMapper projectMemberMapper;
+    private final ProjectFolderMapper folderMapper;
+    private final ProjectFolderService folderService;
     private final MilestoneMapper milestoneMapper;
     private final UserMapper userMapper;
     private final UserService userService;
@@ -119,13 +130,16 @@ public class ProjectService {
         project.setPlannedEndDate(request.plannedEndDate());
         project.setTemplateId(template == null ? null : template.getId());
         project.setCustomValues(customValues);
+        project.setFolderId(resolveFolderId(request.folderName()));
+        List<String> tags = normalizeTags(request.tags());
+        project.setTags(writeTags(tags));
         project.setProgress(0);
         project.setMilestoneTotal(0);
         project.setMilestoneDone(0);
         project.setCreatedBy(user.getId());
         project.setVersion(0);
         project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
-                owner.getDisplayName(), request.typeCode(), template, customValues));
+                owner.getDisplayName(), request.typeCode(), template, customValues, tags));
         projectMapper.insert(project);
 
         insertMember(project.getId(), owner.getId(), ProjectRole.OWNER);
@@ -167,9 +181,12 @@ public class ProjectService {
         project.setPlannedEndDate(request.plannedEndDate());
         project.setTemplateId(template == null ? null : template.getId());
         project.setCustomValues(customValues);
+        project.setFolderId(resolveFolderId(request.folderName()));
+        List<String> tags = normalizeTags(request.tags());
+        project.setTags(writeTags(tags));
         User owner = userService.requireById(project.getOwnerId());
         project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
-                owner.getDisplayName(), project.getTypeCode(), template, customValues));
+                owner.getDisplayName(), project.getTypeCode(), template, customValues, tags));
         project.setVersion(request.version());
         if (projectMapper.updateById(project) == 0) {
             throw BizException.versionConflict();
@@ -224,7 +241,7 @@ public class ProjectService {
         project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
                 newOwner.getDisplayName(), project.getTypeCode(),
                 project.getTemplateId() == null ? null : templateService.requireById(project.getTemplateId()),
-                project.getCustomValues()));
+                project.getCustomValues(), readTags(project.getTags())));
         if (request.version() != null) {
             project.setVersion(request.version());
         }
@@ -338,13 +355,92 @@ public class ProjectService {
                 .listByCategory(DictCategory.PROJECT_TYPE, false).stream()
                 .collect(Collectors.toMap(DictItem::getCode, Function.identity(), (a, b) -> a));
         LocalDate today = LocalDate.now(clock);
+        Map<Long, String> folderNames = loadFolderNames(projects);
         return projects.stream().map(p -> new ProjectListItemDto(
                 p.getId(), p.getName(), p.getDescription(), typeRef(p.getTypeCode(), types),
                 p.getStatus(), p.getVisibility(),
                 new UserRef(p.getOwnerId(), displayName(owners.get(p.getOwnerId()))),
                 p.getStartDate(), p.getPlannedEndDate(), p.getActualEndDate(),
                 p.getProgress(), p.getMilestoneTotal(), p.getMilestoneDone(),
-                isOverdue(p, today), p.getCreatedAt())).toList();
+                isOverdue(p, today), folderRef(p, folderNames), tagsOf(p),
+                p.getCreatedAt())).toList();
+    }
+
+    private Map<Long, String> loadFolderNames(List<Project> projects) {
+        Set<Long> ids = projects.stream().map(Project::getFolderId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return folderMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(ProjectFolder::getId, ProjectFolder::getName));
+    }
+
+    private ProjectFolderDto folderRef(Project project, Map<Long, String> names) {
+        Long id = project.getFolderId();
+        if (id == null || !names.containsKey(id)) {
+            return null;
+        }
+        return new ProjectFolderDto(id, names.get(id), 0);
+    }
+
+    private List<String> tagsOf(Project project) {
+        return readTags(project.getTags());
+    }
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static String writeTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return "[]";
+        }
+        try {
+            return JSON.writeValueAsString(tags);
+        } catch (Exception e) {
+            throw BizException.badRequest("标签格式不合法");
+        }
+    }
+
+    private static List<String> readTags(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return JSON.readValue(json, new TypeReference<List<String>>() {
+            });
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    private Long resolveFolderId(String folderName) {
+        ProjectFolder folder = folderService.resolveByName(folderName);
+        return folder == null ? null : folder.getId();
+    }
+
+    /** 去空白、去重、限长限量；返回不可变列表，避免调用方误改。 */
+    private List<String> normalizeTags(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return List.of();
+        }
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        for (String raw : tags) {
+            if (raw == null) {
+                continue;
+            }
+            String tag = raw.trim();
+            if (tag.isEmpty()) {
+                continue;
+            }
+            if (tag.length() > MAX_TAG_LENGTH) {
+                throw BizException.badRequest("单个标签不能超过 " + MAX_TAG_LENGTH + " 字");
+            }
+            unique.add(tag);
+        }
+        if (unique.size() > MAX_TAGS) {
+            throw BizException.badRequest("标签最多 " + MAX_TAGS + " 个");
+        }
+        return List.copyOf(unique);
     }
 
     private ProjectDetailDto toDetail(Project project) {
@@ -363,6 +459,7 @@ public class ProjectService {
                 toMemberDtos(project.getId()),
                 project.getStartDate(), project.getPlannedEndDate(), project.getActualEndDate(),
                 project.getTemplateId(), templateName, project.getCustomValues(),
+                folderRef(project, loadFolderNames(List.of(project))), tagsOf(project),
                 project.getProgress(), project.getMilestoneTotal(), project.getMilestoneDone(),
                 isOverdue(project, LocalDate.now(clock)),
                 creator == null ? null : new UserRef(creator.getId(), creator.getDisplayName()),
@@ -438,7 +535,8 @@ public class ProjectService {
     }
 
     private String buildSearchText(String name, String description, String ownerName, String typeCode,
-                                   Template template, Map<String, Object> customValues) {
+                                   Template template, Map<String, Object> customValues,
+                                   List<String> tags) {
         List<String> parts = new ArrayList<>();
         parts.add(name);
         if (StringUtils.hasText(description)) {
@@ -449,6 +547,9 @@ public class ProjectService {
         }
         parts.add(typeCode);
         parts.add(dictionaryService.labelOf(DictCategory.PROJECT_TYPE, typeCode));
+        if (tags != null && !tags.isEmpty()) {
+            parts.addAll(tags);
+        }
         if (template != null) {
             parts.add(template.getName());
         }

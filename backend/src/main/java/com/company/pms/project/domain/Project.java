@@ -40,6 +40,13 @@ public class Project {
     @TableField(typeHandler = JsonbTypeHandler.class)
     private Map<String, Object> customValues;
 
+    /** 所属目录；为空表示未分组。 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Long folderId;
+
+    /** 自由输入的标签，以 JSON 数组文本存放；读写统一走 ProjectService 的序列化。 */
+    private String tags;
+
     @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer progress;
 
