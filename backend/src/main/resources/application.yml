@@ -66,6 +66,10 @@ app:
     # minio = any S3-compatible endpoint; local = filesystem on the app server
     type: ${STORAGE_TYPE:minio}
     local-dir: ${STORAGE_LOCAL_DIR:/data/attachments}
+  update:
+    # 前端据此提示有新版本；关闭后接口返回空值，不影响其他功能
+    enabled: ${UPDATE_CHECK_ENABLED:true}
+    repo: ${UPDATE_CHECK_REPO:cyren2019/Project-Management-System}
 
 springdoc:
   api-docs:

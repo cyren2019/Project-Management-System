@@ -12,7 +12,7 @@
               <el-tag v-if="detail.overdue" size="small" type="danger" effect="plain">逾期</el-tag>
             </div>
             <div class="ms-sub">
-              <span class="type-dot" :style="{ background: detail.type.color || '#6b7280' }" />
+              <span class="type-dot" :style="{ background: detail.type.color || 'var(--pms-muted)' }" />
               <span>{{ detail.type.label }}</span>
               <span class="divider">·</span>
               <a class="project-link" @click="openProject">{{ detail.project.name }}</a>
@@ -495,7 +495,7 @@ function close() {
 .ms-title {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -508,7 +508,7 @@ function close() {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .type-dot {
@@ -518,11 +518,11 @@ function close() {
 }
 
 .divider {
-  color: #d1d5db;
+  color: var(--pms-border);
 }
 
 .project-link {
-  color: #4f46e5;
+  color: var(--pms-primary-strong);
   cursor: pointer;
 }
 
@@ -534,7 +534,7 @@ function close() {
   display: flex;
   gap: 8px;
   padding: 10px 0 16px;
-  border-bottom: 1px solid #f1f3f7;
+  border-bottom: 1px solid var(--pms-line-soft);
   flex-wrap: wrap;
 }
 
@@ -545,7 +545,7 @@ function close() {
 .section-title {
   font-size: 13px;
   font-weight: 700;
-  color: #374151;
+  color: var(--pms-text);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
@@ -555,7 +555,7 @@ function close() {
 .upload-status {
   font-size: 11px;
   font-weight: 400;
-  color: #6366f1;
+  color: var(--pms-primary);
 }
 
 .upload-btn {
@@ -565,9 +565,9 @@ function close() {
 .report-text {
   font-size: 13px;
   line-height: 1.75;
-  color: #4b5563;
+  color: var(--pms-text-secondary);
   white-space: pre-wrap;
-  background: #f9fafb;
+  background: var(--pms-fill-soft);
   border-radius: 8px;
   padding: 10px 12px;
   min-height: 32px;
@@ -588,12 +588,12 @@ function close() {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border: 1px solid #eef1f6;
+  border: 1px solid var(--pms-line-soft);
   border-radius: 8px;
 }
 
 .file-icon {
-  color: #6366f1;
+  color: var(--pms-primary);
 }
 
 .file-main {
@@ -603,7 +603,7 @@ function close() {
 
 .file-name {
   font-size: 13px;
-  color: #111827;
+  color: var(--pms-text-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -611,7 +611,7 @@ function close() {
 
 .file-meta {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
   margin-top: 2px;
 }
 
@@ -620,7 +620,7 @@ function close() {
   bottom: -20px;
   margin: 22px -20px -20px;
   padding: 12px 20px;
-  background: #fff;
+  background: var(--pms-surface);
   border-top: 1px solid var(--pms-border);
   display: flex;
   gap: 8px;

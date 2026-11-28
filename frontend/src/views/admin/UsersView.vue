@@ -309,13 +309,13 @@ onMounted(load)
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .page-sub {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .toolbar {
@@ -336,7 +336,7 @@ onMounted(load)
 
 .reset-hint {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
   margin-top: 0;
 }
 </style>

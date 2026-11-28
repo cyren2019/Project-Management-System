@@ -393,7 +393,7 @@ function close() {
 
 <style scoped lang="scss">
 .custom-section {
-  border-top: 1px dashed #e5e7eb;
+  border-top: 1px dashed var(--pms-border);
   margin-top: 4px;
   padding-top: 14px;
 }
@@ -401,7 +401,7 @@ function close() {
 .section-title {
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: var(--pms-text);
   margin-bottom: 12px;
   display: flex;
   align-items: center;
@@ -411,13 +411,13 @@ function close() {
 .section-hint {
   font-size: 12px;
   font-weight: 400;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .field-help {
   width: 100%;
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
   line-height: 1.4;
 }
 </style>

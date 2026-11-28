@@ -22,7 +22,7 @@
         @dblclick="$emit('open-detail', project.id)"
       >
         <div class="item-top">
-          <span class="type-chip" :style="{ background: project.type.color || '#6b7280' }" />
+          <span class="type-chip" :style="{ background: project.type.color || 'var(--pms-muted)' }" />
           <span class="project-name" :title="project.name">{{ project.name }}</span>
           <el-button
             class="detail-btn"
@@ -94,12 +94,12 @@ defineEmits<{
 
 function progressColor(progress: number): string {
   if (progress >= 100) {
-    return '#10b981'
+    return 'var(--pms-success)'
   }
   if (progress >= 60) {
-    return '#6366f1'
+    return 'var(--pms-primary)'
   }
-  return '#f59e0b'
+  return 'var(--pms-warning)'
 }
 </script>
 
@@ -118,7 +118,7 @@ function progressColor(progress: number): string {
 .panel-title {
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -126,15 +126,15 @@ function progressColor(progress: number): string {
 
 .count {
   font-size: 12px;
-  color: #6b7280;
-  background: #f3f4f6;
+  color: var(--pms-muted);
+  background: var(--pms-fill);
   border-radius: 10px;
   padding: 0 8px;
 }
 
 .panel-hint {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .panel-scroll {
@@ -153,18 +153,18 @@ function progressColor(progress: number): string {
 
 .project-item {
   padding: 12px 14px;
-  border-bottom: 1px solid #f1f3f7;
+  border-bottom: 1px solid var(--pms-line-soft);
   cursor: pointer;
   transition: background 0.15s ease;
 }
 
 .project-item:hover {
-  background: #f8fafc;
+  background: var(--pms-fill-soft);
 }
 
 .project-item.selected {
-  background: #eef2ff;
-  box-shadow: inset 3px 0 0 #6366f1;
+  background: var(--pms-primary-soft);
+  box-shadow: inset 3px 0 0 var(--pms-primary);
 }
 
 .item-top {
@@ -183,7 +183,7 @@ function progressColor(progress: number): string {
 .project-name {
   font-size: 13px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -209,17 +209,17 @@ function progressColor(progress: number): string {
 
 .type-label {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .item-dates {
   margin-top: 6px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .item-dates.overdue {
-  color: #dc2626;
+  color: var(--pms-danger);
 }
 
 .overdue-label {
@@ -240,7 +240,7 @@ function progressColor(progress: number): string {
 
 .progress-text {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--pms-muted);
   white-space: nowrap;
 }
 </style>

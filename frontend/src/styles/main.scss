@@ -1,11 +1,106 @@
+/* ---------------------------------------------------------------
+ * PMS 主题令牌
+ * 三套配色 × 明暗两种模式，通过 html 上的 data-theme / data-mode 切换：
+ *   <html data-theme="indigo|pine|clay" data-mode="light|dark">
+ * 组件内一律引用 --pms-* 令牌，不要再写死颜色。
+ * ------------------------------------------------------------- */
+
+/* 中性色（浅色）默认值，三套主题共用 */
 :root {
   --pms-bg: #f5f7fb;
+  --pms-surface: #ffffff;
+  --pms-surface-2: #fafbfd;
+  --pms-fill: #f3f4f6;
+  --pms-fill-soft: #f9fafb;
   --pms-border: #e5e7eb;
-  --pms-primary: #6366f1;
-  --pms-primary-dark: #4338ca;
+  --pms-line-soft: #f1f3f7;
   --pms-text: #1f2937;
+  --pms-text-strong: #111827;
+  --pms-text-secondary: #4b5563;
   --pms-muted: #6b7280;
+  --pms-muted-light: #9ca3af;
+  --pms-danger: #dc2626;
+  --pms-danger-soft: #fef2f2;
+  --pms-danger-soft-border: #fecaca;
+  --pms-success: #10b981;
+  --pms-warning: #f59e0b;
+  --pms-on-primary: #ffffff;
+  --pms-shadow: rgba(15, 23, 42, 0.04);
+  --pms-overlay: rgba(15, 23, 42, 0.45);
+
+  /* 默认主题：靛青 */
+  --pms-primary: #6366f1;
+  --pms-primary-strong: #4338ca;
+  --pms-primary-soft: #eef2ff;
+  --pms-primary-hover: #7c83f5;
 }
+
+/* 松绿 */
+[data-theme='pine'] {
+  --pms-primary: #0d9488;
+  --pms-primary-strong: #0f766e;
+  --pms-primary-soft: #e6f5f2;
+  --pms-primary-hover: #14b8a6;
+}
+
+/* 赭石 */
+[data-theme='clay'] {
+  --pms-primary: #b45309;
+  --pms-primary-strong: #92400e;
+  --pms-primary-soft: #fdf3e7;
+  --pms-primary-hover: #d97706;
+}
+
+/* 深色模式的中性色 */
+[data-mode='dark'] {
+  color-scheme: dark;
+
+  --pms-bg: #0f1218;
+  --pms-surface: #161b23;
+  --pms-surface-2: #1b212b;
+  --pms-fill: #222a36;
+  --pms-fill-soft: #1a212b;
+  --pms-border: #2a3441;
+  --pms-line-soft: #232c38;
+  --pms-text: #d7dee8;
+  --pms-text-strong: #f1f5f9;
+  --pms-text-secondary: #a7b2c1;
+  --pms-muted: #8592a3;
+  --pms-muted-light: #6b7889;
+  --pms-danger: #f87171;
+  --pms-danger-soft: #2a1618;
+  --pms-danger-soft-border: #4a2427;
+  --pms-success: #34d399;
+  --pms-warning: #fbbf24;
+  --pms-on-primary: #ffffff;
+  --pms-shadow: rgba(0, 0, 0, 0.4);
+  --pms-overlay: rgba(0, 0, 0, 0.6);
+}
+
+/* 深色模式下的三套主色：提高亮度以在深底上保持对比 */
+[data-mode='dark'][data-theme='indigo'],
+[data-mode='dark']:not([data-theme]) {
+  --pms-primary: #818cf8;
+  --pms-primary-strong: #a5b4fc;
+  --pms-primary-soft: #232443;
+  --pms-primary-hover: #99a3fb;
+}
+
+[data-mode='dark'][data-theme='pine'] {
+  --pms-primary: #2dd4bf;
+  --pms-primary-strong: #5eead4;
+  --pms-primary-soft: #12332e;
+  --pms-primary-hover: #4bdfcd;
+}
+
+[data-mode='dark'][data-theme='clay'] {
+  --pms-primary: #f59e0b;
+  --pms-primary-strong: #fbbf24;
+  --pms-primary-soft: #33240f;
+  --pms-primary-hover: #f8b13c;
+}
+
+/* ---------------- 基础样式 ---------------- */
 
 * {
   box-sizing: border-box;
@@ -37,12 +132,12 @@ a {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--pms-border);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--pms-muted-light);
 }
 
 ::-webkit-scrollbar-track {
@@ -58,14 +153,49 @@ a {
 }
 
 .el-button--primary {
-  --el-button-bg-color: #6366f1;
-  --el-button-border-color: #6366f1;
-  --el-button-hover-bg-color: #7c83f5;
-  --el-button-hover-border-color: #7c83f5;
-  --el-button-active-bg-color: #4f46e5;
-  --el-button-active-border-color: #4f46e5;
+  --el-button-bg-color: var(--pms-primary);
+  --el-button-border-color: var(--pms-primary);
+  --el-button-hover-bg-color: var(--pms-primary-hover);
+  --el-button-hover-border-color: var(--pms-primary-hover);
+  --el-button-active-bg-color: var(--pms-primary-strong);
+  --el-button-active-border-color: var(--pms-primary-strong);
 }
 
 .el-progress-bar__outer {
-  background-color: #eef2ff;
+  background-color: var(--pms-primary-soft);
+}
+
+/* 主题下拉里的色块：Element Plus 弹层挂到 body，只能用全局样式 */
+.pms-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+
+.pms-swatch-check {
+  margin-left: 8px;
+  color: var(--pms-primary);
+}
+
+/* ---------------- Element Plus 主色映射 ---------------- */:root {
+  --el-color-primary: var(--pms-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--pms-primary) 70%, #ffffff);
+  --el-color-primary-light-5: color-mix(in srgb, var(--pms-primary) 50%, #ffffff);
+  --el-color-primary-light-7: color-mix(in srgb, var(--pms-primary) 30%, #ffffff);
+  --el-color-primary-light-8: color-mix(in srgb, var(--pms-primary) 20%, #ffffff);
+  --el-color-primary-light-9: color-mix(in srgb, var(--pms-primary) 10%, #ffffff);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--pms-primary) 80%, #000000);
+}
+
+[data-mode='dark'] {
+  --el-color-primary: var(--pms-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--pms-primary) 70%, #141414);
+  --el-color-primary-light-5: color-mix(in srgb, var(--pms-primary) 50%, #141414);
+  --el-color-primary-light-7: color-mix(in srgb, var(--pms-primary) 30%, #141414);
+  --el-color-primary-light-8: color-mix(in srgb, var(--pms-primary) 20%, #141414);
+  --el-color-primary-light-9: color-mix(in srgb, var(--pms-primary) 10%, #141414);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--pms-primary) 80%, #ffffff);
 }

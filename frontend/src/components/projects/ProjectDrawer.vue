@@ -6,7 +6,7 @@
           <div class="head-main">
             <div class="project-title">{{ detail.name }}</div>
             <div class="head-tags">
-              <span class="type-dot" :style="{ background: detail.type.color || '#6b7280' }" />
+              <span class="type-dot" :style="{ background: detail.type.color || 'var(--pms-muted)' }" />
               <span class="type-label">{{ detail.type.label }}</span>
               <el-tag size="small" :type="PROJECT_STATUS_TAG[detail.status]">
                 {{ PROJECT_STATUS_LABELS[detail.status] }}
@@ -174,7 +174,7 @@
               class="milestone-row"
               @click="workspace.openMilestoneDrawer(milestone.id, detail.id)"
             >
-              <span class="ms-dot" :style="{ background: milestone.type.color || '#6b7280' }" />
+              <span class="ms-dot" :style="{ background: milestone.type.color || 'var(--pms-muted)' }" />
               <span class="ms-name">{{ milestone.name }}</span>
               <span class="ms-date" :class="{ overdue: milestone.overdue }">{{ milestone.plannedDate }}</span>
               <el-tag size="small" :type="MILESTONE_STATUS_TAG[milestone.status]" effect="plain">
@@ -440,7 +440,7 @@ void dictionaries
 .project-title {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
   line-height: 1.4;
 }
 
@@ -460,7 +460,7 @@ void dictionaries
 
 .type-label {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .action-bar {
@@ -468,7 +468,7 @@ void dictionaries
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 0 16px;
-  border-bottom: 1px solid #f1f3f7;
+  border-bottom: 1px solid var(--pms-line-soft);
 }
 
 .section {
@@ -478,7 +478,7 @@ void dictionaries
 .section-title {
   font-size: 13px;
   font-weight: 700;
-  color: #374151;
+  color: var(--pms-text);
   margin-bottom: 10px;
   display: flex;
   align-items: center;
@@ -488,7 +488,7 @@ void dictionaries
 .section-hint {
   font-size: 12px;
   font-weight: 400;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .progress-row {
@@ -496,7 +496,7 @@ void dictionaries
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .member-list {
@@ -512,7 +512,7 @@ void dictionaries
   gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: #f9fafb;
+  background: var(--pms-fill-soft);
 }
 
 .member-name {
@@ -520,15 +520,15 @@ void dictionaries
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .avatar {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #e0e7ff;
-  color: #4338ca;
+  background: var(--pms-primary-soft);
+  color: var(--pms-primary-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -537,7 +537,7 @@ void dictionaries
 
 .username {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .member-actions {
@@ -566,10 +566,10 @@ void dictionaries
 
 .description {
   font-size: 13px;
-  color: #4b5563;
+  color: var(--pms-text-secondary);
   line-height: 1.7;
   white-space: pre-wrap;
-  background: #f9fafb;
+  background: var(--pms-fill-soft);
   border-radius: 8px;
   padding: 10px 12px;
 }
@@ -584,13 +584,13 @@ void dictionaries
   align-items: center;
   gap: 8px;
   padding: 7px 6px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--pms-fill);
   cursor: pointer;
   font-size: 12px;
 }
 
 .milestone-row:hover {
-  background: #f8fafc;
+  background: var(--pms-fill-soft);
 }
 
 .ms-dot {
@@ -608,16 +608,16 @@ void dictionaries
 }
 
 .ms-date {
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .ms-date.overdue {
-  color: #dc2626;
+  color: var(--pms-danger);
 }
 
 .transfer-hint {
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
   margin-top: 0;
 }
 </style>

@@ -10,6 +10,10 @@ export default tseslint.config(
   {
     files: ['**/*.vue'],
     languageOptions: {
+      globals: {
+        // 由 vite.config.ts 的 define 注入
+        __APP_VERSION__: 'readonly'
+      },
       parserOptions: {
         parser: tseslint.parser
       }

@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
   width: 300px;
   flex: 0 0 300px;
   min-height: 0;
-  background: #fff;
+  background: var(--pms-surface);
   border-right: 1px solid var(--pms-border);
   display: flex;
   flex-direction: column;

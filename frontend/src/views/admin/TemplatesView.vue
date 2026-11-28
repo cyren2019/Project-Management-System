@@ -431,13 +431,13 @@ onMounted(load)
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .page-sub {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .editor {
@@ -457,11 +457,11 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .readonly-hint {
-  color: #b45309;
+  color: var(--pms-warning);
 }
 
 .name-input {

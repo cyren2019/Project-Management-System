@@ -172,13 +172,13 @@ onMounted(load)
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .page-sub {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .stat-grid {
@@ -189,36 +189,36 @@ onMounted(load)
 }
 
 .stat-card {
-  background: #fff;
+  background: var(--pms-surface);
   border-radius: 10px;
   padding: 16px 18px;
-  border-top: 3px solid #cbd5e1;
+  border-top: 3px solid var(--pms-border);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .stat-label {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .stat-value {
   margin-top: 6px;
   font-size: 28px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .stat-foot {
   margin-top: 4px;
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .accent-blue { border-top-color: #3b82f6; }
-.accent-green { border-top-color: #10b981; }
-.accent-red { border-top-color: #ef4444; }
-.accent-orange { border-top-color: #f59e0b; }
-.accent-purple { border-top-color: #8b5cf6; }
+.accent-green { border-top-color: var(--pms-success); }
+.accent-red { border-top-color: var(--pms-danger); }
+.accent-orange { border-top-color: var(--pms-warning); }
+.accent-purple { border-top-color: var(--pms-primary); }
 
 .content-grid {
   display: grid;
@@ -228,7 +228,7 @@ onMounted(load)
 }
 
 .panel {
-  background: #fff;
+  background: var(--pms-surface);
   border-radius: 10px;
   padding: 14px 16px 16px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
@@ -240,14 +240,14 @@ onMounted(load)
   justify-content: space-between;
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
   margin-bottom: 10px;
 }
 
 .panel-hint {
   font-size: 11px;
   font-weight: 400;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .status-panel {
@@ -269,7 +269,7 @@ onMounted(load)
 .status-count {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 :deep(.el-table__row) {

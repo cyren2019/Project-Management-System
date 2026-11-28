@@ -122,12 +122,12 @@ async function logout() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fb;
+  background: var(--pms-bg);
 }
 
 .password-card {
   width: 420px;
-  background: #fff;
+  background: var(--pms-surface);
   border-radius: 14px;
   padding: 30px 32px 22px;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
@@ -140,13 +140,13 @@ async function logout() {
 .title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .sub {
   margin-top: 6px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
   line-height: 1.6;
 }
 

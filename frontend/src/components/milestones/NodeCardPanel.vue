@@ -26,7 +26,7 @@
         :key="milestone.id"
         class="node-card"
         :class="{ overdue: milestone.overdue, done: milestone.status === 'DONE' }"
-        :style="{ borderTopColor: milestone.type.color || '#6b7280' }"
+        :style="{ borderTopColor: milestone.type.color || 'var(--pms-muted)' }"
         @click="$emit('select', milestone.id)"
       >
         <div class="card-head">
@@ -82,7 +82,7 @@ function onThreshold(value: number | number[]) {
   right: 0;
   bottom: 0;
   height: 148px;
-  background: #fff;
+  background: var(--pms-surface);
   border-top: 1px solid var(--pms-border);
   box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
   z-index: 15;
@@ -97,20 +97,20 @@ function onThreshold(value: number | number[]) {
   align-items: center;
   gap: 16px;
   padding: 0 16px;
-  border-bottom: 1px solid #f1f3f7;
+  border-bottom: 1px solid var(--pms-line-soft);
 }
 
 .np-title {
   font-size: 13px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
   white-space: nowrap;
 }
 
 .np-project {
   margin-left: 8px;
   font-weight: 400;
-  color: #6b7280;
+  color: var(--pms-muted);
   max-width: 260px;
   display: inline-block;
   overflow: hidden;
@@ -127,7 +127,7 @@ function onThreshold(value: number | number[]) {
 
 .np-label {
   font-size: 12px;
-  color: #4b5563;
+  color: var(--pms-text-secondary);
   white-space: nowrap;
 }
 
@@ -137,7 +137,7 @@ function onThreshold(value: number | number[]) {
 
 .np-count {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
   white-space: nowrap;
 }
 
@@ -152,11 +152,11 @@ function onThreshold(value: number | number[]) {
 
 .node-card {
   flex: 0 0 220px;
-  border: 1px solid #e5e7eb;
-  border-top: 3px solid #6b7280;
+  border: 1px solid var(--pms-border);
+  border-top: 3px solid var(--pms-muted);
   border-radius: 8px;
   padding: 8px 10px;
-  background: #fff;
+  background: var(--pms-surface);
   cursor: pointer;
   transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
@@ -167,8 +167,8 @@ function onThreshold(value: number | number[]) {
 }
 
 .node-card.overdue {
-  border-color: #fecaca;
-  background: #fff7f7;
+  border-color: var(--pms-danger-soft-border);
+  background: var(--pms-surface)7f7;
 }
 
 .node-card.done {
@@ -185,7 +185,7 @@ function onThreshold(value: number | number[]) {
   flex: 1;
   font-size: 13px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -196,11 +196,11 @@ function onThreshold(value: number | number[]) {
   display: flex;
   gap: 8px;
   font-size: 11px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .overdue {
-  color: #dc2626;
+  color: var(--pms-danger);
   font-weight: 600;
 }
 
@@ -209,10 +209,10 @@ function onThreshold(value: number | number[]) {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .importance {
-  color: #6366f1;
+  color: var(--pms-primary);
 }
 </style>

@@ -89,7 +89,7 @@
             <div class="pc-meta">
               <span
                 class="pc-dot"
-                :style="{ background: layout.row.project.type.color || '#6b7280' }"
+                :style="{ background: layout.row.project.type.color || 'var(--pms-muted)' }"
               />
               <span class="pc-type">{{ layout.row.project.type.label }}</span>
               <el-tag size="small" :type="PROJECT_STATUS_TAG[layout.row.project.status]">
@@ -117,7 +117,7 @@
               :style="{
                 left: `${layout.bar.left}px`,
                 width: `${layout.bar.width}px`,
-                background: layout.row.project.type.color || '#6366f1'
+                background: layout.row.project.type.color || 'var(--pms-primary)'
               }"
               :title="`${layout.row.project.name} · ${layout.row.project.startDate} ~ ${layout.row.project.plannedEndDate}`"
             />
@@ -291,7 +291,7 @@ const layouts = computed<RowLayout[]>(() => {
           left,
           top: 30 + slot * 24,
           width: chipWidth,
-          color: m.type.color || '#6b7280',
+          color: m.type.color || 'var(--pms-muted)',
           done: m.status === 'DONE',
           overdue,
           title: `${m.name} · ${date} · ${MILESTONE_STATUS_LABELS[m.status]} · 重要性 ${m.importance}`
@@ -369,7 +369,7 @@ onMounted(() => {
   gap: 8px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--pms-border);
-  background: #fff;
+  background: var(--pms-surface);
   flex-wrap: wrap;
 }
 
@@ -384,14 +384,14 @@ onMounted(() => {
 .toolbar-meta {
   margin-left: auto;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .timeline-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background: #fbfcfe;
+  background: var(--pms-surface-2);
 }
 
 .timeline-body {
@@ -405,7 +405,7 @@ onMounted(() => {
   z-index: 9;
   display: flex;
   height: 62px;
-  background: #fff;
+  background: var(--pms-surface);
   border-bottom: 1px solid var(--pms-border);
 }
 
@@ -420,8 +420,8 @@ onMounted(() => {
   padding: 0 14px 10px;
   font-size: 12px;
   font-weight: 600;
-  color: #6b7280;
-  background: #fff;
+  color: var(--pms-muted);
+  background: var(--pms-surface);
   border-right: 1px solid var(--pms-border);
   box-sizing: border-box;
 }
@@ -434,7 +434,7 @@ onMounted(() => {
 .month-row {
   position: relative;
   height: 26px;
-  border-bottom: 1px solid #eef1f6;
+  border-bottom: 1px solid var(--pms-line-soft);
 }
 
 .month-cell {
@@ -445,8 +445,8 @@ onMounted(() => {
   padding-left: 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #374151;
-  border-left: 1px solid #e5e7eb;
+  color: var(--pms-text);
+  border-left: 1px solid var(--pms-border);
   box-sizing: border-box;
   white-space: nowrap;
   overflow: hidden;
@@ -465,19 +465,19 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-left: 1px solid #f1f3f7;
+  border-left: 1px solid var(--pms-line-soft);
   box-sizing: border-box;
   font-size: 11px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .tick.weekend {
-  background: #f6f8fb;
+  background: var(--pms-fill-soft);
 }
 
 .tick.today {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--pms-danger-soft);
+  color: var(--pms-danger);
   font-weight: 700;
 }
 
@@ -488,16 +488,16 @@ onMounted(() => {
 .tick-sub {
   line-height: 12px;
   font-size: 10px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .tick.today .tick-sub {
-  color: #ef4444;
+  color: var(--pms-danger);
 }
 
 .tl-row {
   display: flex;
-  border-bottom: 1px solid #eef1f6;
+  border-bottom: 1px solid var(--pms-line-soft);
 }
 
 .project-cell {
@@ -508,25 +508,25 @@ onMounted(() => {
   flex: 0 0 250px;
   padding: 8px 12px;
   box-sizing: border-box;
-  background: #fff;
+  background: var(--pms-surface);
   border-right: 1px solid var(--pms-border);
   overflow: hidden;
   cursor: pointer;
 }
 
 .project-cell:hover {
-  background: #f8fafc;
+  background: var(--pms-fill-soft);
 }
 
 .project-cell.selected {
-  background: #eef2ff;
-  box-shadow: inset 3px 0 0 #6366f1;
+  background: var(--pms-primary-soft);
+  box-shadow: inset 3px 0 0 var(--pms-primary);
 }
 
 .pc-name {
   font-size: 13px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -549,7 +549,7 @@ onMounted(() => {
 
 .pc-type {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--pms-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -558,11 +558,11 @@ onMounted(() => {
 .pc-dates {
   margin-top: 4px;
   font-size: 11px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .pc-dates.overdue {
-  color: #dc2626;
+  color: var(--pms-danger);
 }
 
 .pc-progress {
@@ -571,7 +571,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   font-size: 10px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .pc-progress :deep(.el-progress) {
@@ -590,8 +590,8 @@ onMounted(() => {
   inset: 0;
   background-image: repeating-linear-gradient(
     to right,
-    #eef1f6 0,
-    #eef1f6 1px,
+    var(--pms-line-soft) 0,
+    var(--pms-line-soft) 1px,
     transparent 1px,
     transparent var(--grid-step)
   );
@@ -621,7 +621,7 @@ onMounted(() => {
   position: absolute;
   top: 13px;
   height: 8px;
-  background: #ef4444;
+  background: var(--pms-danger);
   border-radius: 0 4px 4px 0;
   min-width: 3px;
 }
@@ -630,7 +630,7 @@ onMounted(() => {
   position: absolute;
   height: 21px;
   border-radius: 11px;
-  color: #fff;
+  color: var(--pms-on-primary);
   font-size: 11px;
   line-height: 21px;
   padding: 0 7px;
@@ -651,11 +651,11 @@ onMounted(() => {
 }
 
 .ms-chip.overdue {
-  box-shadow: 0 0 0 2px #ef4444;
+  box-shadow: 0 0 0 2px var(--pms-danger);
 }
 
 .ms-chip.selected {
-  box-shadow: 0 0 0 2px #111827;
+  box-shadow: 0 0 0 2px var(--pms-text-strong);
   z-index: 3;
 }
 
@@ -679,7 +679,7 @@ onMounted(() => {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #ef4444;
+  background: var(--pms-danger);
   opacity: 0.85;
   z-index: 1;
   pointer-events: none;

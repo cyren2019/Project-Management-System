@@ -2,9 +2,9 @@
   <div class="login-page">
     <div class="login-card">
       <div class="brand-block">
-        <div class="logo">DT</div>
+        <div class="logo">PMS</div>
         <div>
-          <div class="brand-title">项目管理系统</div>
+          <div class="brand-title">PMS 项目管理系统</div>
           <div class="brand-sub">项目 · 里程碑 · 时间轴</div>
         </div>
       </div>
@@ -106,13 +106,13 @@ async function submit() {
   background:
     radial-gradient(circle at 15% 20%, rgba(99, 102, 241, 0.18), transparent 42%),
     radial-gradient(circle at 85% 80%, rgba(217, 70, 239, 0.14), transparent 45%),
-    #f5f7fb;
+    var(--pms-bg);
 }
 
 .login-card {
   width: 380px;
   padding: 32px 32px 24px;
-  background: #fff;
+  background: var(--pms-surface);
   border-radius: 14px;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
 }
@@ -128,8 +128,8 @@ async function submit() {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1, #a855f7);
-  color: #fff;
+  background: linear-gradient(135deg, var(--pms-primary), #a855f7);
+  color: var(--pms-on-primary);
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -140,12 +140,12 @@ async function submit() {
 .brand-title {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .brand-sub {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
   margin-top: 2px;
 }
 
@@ -158,6 +158,6 @@ async function submit() {
   margin-top: 20px;
   text-align: center;
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 </style>

@@ -174,13 +174,13 @@ onMounted(reload)
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .page-sub {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .head-actions {
@@ -198,10 +198,10 @@ onMounted(reload)
 .notice-card {
   display: flex;
   gap: 12px;
-  background: #fff;
+  background: var(--pms-surface);
   border-radius: 10px;
   padding: 14px 16px;
-  border: 1px solid #eef1f6;
+  border: 1px solid var(--pms-line-soft);
   cursor: pointer;
   transition: box-shadow 0.15s ease;
 }
@@ -211,7 +211,7 @@ onMounted(reload)
 }
 
 .notice-card.unread {
-  border-left: 3px solid #6366f1;
+  border-left: 3px solid var(--pms-primary);
 }
 
 .notice-card.disabled {
@@ -227,18 +227,18 @@ onMounted(reload)
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--pms-primary-soft);
+  color: var(--pms-primary-strong);
 }
 
 .notice-icon.milestone_overdue {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--pms-danger-soft);
+  color: var(--pms-danger);
 }
 
 .notice-icon.milestone_due_soon {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--pms-surface)beb;
+  color: var(--pms-warning);
 }
 
 .notice-main {
@@ -252,27 +252,27 @@ onMounted(reload)
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .unread-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #6366f1;
+  background: var(--pms-primary);
 }
 
 .notice-body {
   margin-top: 4px;
   font-size: 13px;
-  color: #4b5563;
+  color: var(--pms-text-secondary);
   line-height: 1.6;
 }
 
 .notice-time {
   margin-top: 6px;
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
 }
 
 .notice-side {

@@ -104,18 +104,18 @@ onMounted(load)
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .page-sub {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .panel {
   max-width: 780px;
-  background: #fff;
+  background: var(--pms-surface);
   border-radius: 10px;
   padding: 24px 24px 8px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
@@ -125,18 +125,18 @@ onMounted(load)
   width: 100%;
   margin-top: 4px;
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--pms-muted-light);
   line-height: 1.5;
 }
 
 .unit {
   margin-left: 8px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .file-types {
   font-size: 13px;
-  color: #4b5563;
+  color: var(--pms-text-secondary);
 }
 </style>

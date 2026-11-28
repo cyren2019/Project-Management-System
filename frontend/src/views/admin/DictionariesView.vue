@@ -19,7 +19,7 @@
       <el-table-column label="颜色" width="130">
         <template #default="{ row }">
           <span class="color-cell">
-            <span class="color-dot" :style="{ background: row.color || '#6b7280' }" />
+            <span class="color-dot" :style="{ background: row.color || 'var(--pms-muted)' }" />
             {{ row.color || '-' }}
           </span>
         </template>
@@ -59,7 +59,7 @@
         </el-form-item>
         <el-form-item label="颜色">
           <el-color-picker v-model="form.color" :predefine="predefinedColors" />
-          <span class="color-preview" :style="{ background: form.color || '#6b7280' }" />
+          <span class="color-preview" :style="{ background: form.color || 'var(--pms-muted)' }" />
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sortOrder" :min="0" :max="999" />
@@ -94,13 +94,13 @@ const dialogOpen = ref(false)
 const editing = ref<DictItem | null>(null)
 const saving = ref(false)
 
-const predefinedColors = ['#d946ef', '#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#6b7280']
+const predefinedColors = ['#d946ef', 'var(--pms-primary)', '#3b82f6', 'var(--pms-success)', 'var(--pms-warning)', 'var(--pms-danger)', 'var(--pms-muted)']
 
 const form = reactive({
   category: 'PROJECT_TYPE' as DictCategory,
   code: '',
   label: '',
-  color: '#6366f1',
+  color: 'var(--pms-primary)',
   sortOrder: 0,
   enabled: true
 })
@@ -125,7 +125,7 @@ function openCreate() {
     category: activeCategory.value,
     code: '',
     label: '',
-    color: '#6366f1',
+    color: 'var(--pms-primary)',
     sortOrder: items.value.filter((i) => i.category === activeCategory.value).length * 10,
     enabled: true
   })
@@ -138,7 +138,7 @@ function openEdit(item: DictItem) {
     category: item.category,
     code: item.code,
     label: item.label,
-    color: item.color ?? '#6366f1',
+    color: item.color ?? 'var(--pms-primary)',
     sortOrder: item.sortOrder ?? 0,
     enabled: item.enabled ?? true
   })
@@ -198,13 +198,13 @@ onMounted(load)
 .page-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111827;
+  color: var(--pms-text-strong);
 }
 
 .page-sub {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .color-cell {
@@ -212,7 +212,7 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--pms-muted);
 }
 
 .color-dot,
