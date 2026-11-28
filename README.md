@@ -1,11 +1,13 @@
 # PMS 项目管理系统
 
-内部项目 / 里程碑 / 时间轴管理系统。V1 覆盖：项目管理、成员与权限、里程碑与汇报、月/季时间轴、节点卡片、附件、通知、统计看板、后台管理。
+内部项目 / 里程碑 / 时间轴管理系统。覆盖：项目管理、目录分组与标签、成员与权限、里程碑与汇报、月/季时间轴、节点卡片、附件、通知、统计看板、后台管理。
+
+界面支持三套配色（靛青 / 松绿 / 赭石）与明暗两种模式，中英双语切换，并在页头提示新版本。
 
 ## 技术栈
 
 - 后端：Java 21、Spring Boot 3.3、Spring Security（Cookie Session + CSRF）、MyBatis-Plus、Flyway、PostgreSQL 16、Redis 7
-- 前端：Vue 3 + TypeScript、Element Plus、Pinia、Vue Router、Vite、dayjs
+- 前端：Vue 3 + TypeScript、Element Plus、Pinia、Vue Router、Vite、dayjs、vue-i18n
 - 存储：任意 S3 兼容对象存储（默认 MinIO SDK），或本地文件系统（单机模式）
 - 备份：`pg_dump` + `rclone` 同步 S3 附件；`STORAGE_TYPE=local` 时备份脚本只导出数据库，附件需按运维手册手动打包卷
 - 部署：Docker Compose + Nginx（TLS、SPA 静态资源、`/api` 反向代理）
@@ -185,6 +187,12 @@ STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file d
 - 时间轴只取视野内交集项目与视野内节点，硬上限 200 项目 / 2000 节点，超出返回 `truncated=true`。
 - 筛选、视野、选中项目/节点全部镜像到 URL query，刷新与前进/后退可恢复。
 - 附件下载经后端鉴权后流式返回，不发放对象存储预签名 URL。
+- 节点与附件删除为软删除：数据行与存储对象都保留，打上 `deleted_at`，可从回收站恢复；所有查询默认排除已删除数据。
+- 写操作记入 `audit_log`（操作者、动作、实体、前后值、请求 ID），独立事务写入，失败只记日志、不影响业务。
+- 主题通过 `--pms-*` 语义令牌实现，组件内不写死颜色；`<html data-theme data-mode>` 切换并持久化到 localStorage。
+- 界面文案走 vue-i18n：`zh-CN` 是事实来源，`en-US` 以它的类型约束，缺 key 会被类型检查拦下。
+- 版本号由 Vite 从 `package.json` 注入前端；后端 `GET /api/system/latest-release` 代理并缓存 GitHub 最新发布，查不到时静默降级。
+- 项目目录为一级分组（`project_folders`），保存项目时按名称查找或创建；标签为自由输入，存 JSON 文本，并入 `search_text` 参与关键字搜索。
 
 ### 与最初计划的两点差异
 
@@ -194,6 +202,23 @@ STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file d
 ## V1 范围外
 
 拖拽调整节点日期、节点依赖、审批流、工时、Excel 导入导出、邮件/企业微信推送。仅保留 `NotificationChannel` 接口与模板版本化作为扩展点。
+
+## 版本记录
+
+### v0.1.1
+
+- 品牌统一为 PMS
+- 三套主题配色 × 明暗模式，页头可切换
+- 中英双语（外壳、登录、修改密码已迁移，业务页面迁移中）
+- 页头新增 GitHub 入口与版本升级提示
+- 项目目录分组与项目标签
+- 修复深色模式下时间轴周末底色仍为浅色的问题
+
+### v0.1.0
+
+- 修复节点文案乱码、人员选择 50 人上限、项目列表 200 条上限、节点取消入口、到期提醒漏发
+- 新增 `audit_log` 与节点/附件软删除
+- 补集成测试基线（8 个用例），并借此发现 `@MapperScan` 漏包导致的应用启动失败
 
 ## 文档
 
