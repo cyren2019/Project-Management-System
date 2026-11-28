@@ -44,4 +44,7 @@ public class Milestone {
 
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
+
+    /** 软删除时间；非空表示已进回收站，所有查询都应排除。 */
+    private OffsetDateTime deletedAt;
 }

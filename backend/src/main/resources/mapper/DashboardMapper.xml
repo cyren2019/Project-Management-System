@@ -42,6 +42,7 @@
     JOIN projects p ON p.id = m.project_id
     WHERE m.status = 'PENDING'
       AND m.planned_date &lt; #{today}
+      AND m.deleted_at IS NULL
       AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
     <include refid="visibleProject"/>
   </select>
@@ -52,6 +53,7 @@
     JOIN projects p ON p.id = m.project_id
     WHERE m.status = 'PENDING'
       AND m.planned_date BETWEEN #{from} AND #{to}
+      AND m.deleted_at IS NULL
       AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
     <include refid="visibleProject"/>
   </select>
@@ -71,6 +73,7 @@
     JOIN projects p ON p.id = m.project_id
     WHERE m.status = 'PENDING'
       AND m.planned_date &lt; #{today}
+      AND m.deleted_at IS NULL
       AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
     <include refid="visibleProject"/>
     ORDER BY m.planned_date ASC, m.id ASC

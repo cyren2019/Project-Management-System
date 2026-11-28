@@ -16,7 +16,8 @@
 ## 当前用户
 
 - `GET /api/auth/me`
-- `GET /api/users/lookup?keyword=` 用户选择器
+- `GET /api/users/lookup?keyword=` 用户选择器，按姓名/账号搜索，返回前 50 条
+- `GET /api/users/lookup?ids=1,2,3` 按 id 批量回显已选人员，一次最多 200 个，不过滤状态
 - `GET /api/dictionaries` 启用的项目/节点类型
 - `GET /api/templates` 已发布模板与字段
 - `GET /api/settings/public` 公开参数
@@ -54,16 +55,26 @@
 | PUT | `/milestones/{id}` | 管理者全量；节点负责人仅汇报字段 |
 | PATCH | `/milestones/{id}/status` | 节点负责人/管理者；CANCELED 仅管理者 |
 | DELETE | `/milestones/{id}` | MANAGER+ |
+| GET | `/projects/{projectId}/recycle` | MANAGER+（回收站列表） |
+| POST | `/milestones/{id}/restore` | MANAGER+（从回收站恢复） |
 
 状态规则：`DONE` 写入 `completed_date`（缺省今天）；`PENDING/CANCELED` 清空；进度随事务重算。
+
+删除为软删除：节点与其附件打上 `deleted_at`，数据行与存储对象都保留，可从回收站恢复；所有查询默认排除已删除节点。
 
 ## 附件
 
 - `POST /milestones/{id}/attachments`（multipart `file`）：节点负责人/管理者
 - `GET /attachments/{id}/download`：可读，后端流式返回
-- `DELETE /attachments/{id}`：管理者/节点负责人/上传者
+- `DELETE /attachments/{id}`：管理者/节点负责人/上传者（软删除，存储对象保留）
 
 限制：单文件 50MB；扩展名与 Tika 真实类型双重白名单（pdf/doc/docx/xls/xlsx/ppt/pptx/png/jpg/jpeg/txt/md/zip）。
+
+## 审计
+
+`audit_log` 记录操作者、动作、实体、前后值与请求 ID。写入使用独立事务，失败时只记日志、不影响业务操作。
+
+覆盖范围：项目状态变更/归档/转让、成员增删改、节点建改删与状态变更、附件删除。
 
 ## 时间轴
 

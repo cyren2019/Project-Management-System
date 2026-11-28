@@ -1,10 +1,12 @@
 package com.company.pms.attachment.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.company.pms.attachment.domain.Attachment;
 import com.company.pms.attachment.dto.AttachmentDownload;
 import com.company.pms.attachment.dto.AttachmentDto;
 import com.company.pms.attachment.mapper.AttachmentMapper;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.dto.UserRef;
@@ -22,6 +24,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -75,6 +79,8 @@ public class AttachmentService {
     private final ProjectAccessService accessService;
     private final FileStorage storageService;
     private final UserMapper userMapper;
+    private final AuditService auditService;
+    private final Clock clock;
 
     @Value("${app.upload-max-mb}")
     private int uploadMaxMb;
@@ -189,13 +195,20 @@ public class AttachmentService {
         if (!accessService.canReportOnMilestone(project, milestone) && !uploader) {
             throw BizException.forbidden("无权删除该附件");
         }
-        storageService.remove(attachment.getObjectKey());
-        attachmentMapper.deleteById(id);
+        // 软删除：保留存储对象与数据行，可由回收站恢复
+        attachmentMapper.update(null, new LambdaUpdateWrapper<Attachment>()
+                .eq(Attachment::getId, id)
+                .set(Attachment::getDeletedAt, OffsetDateTime.now(clock)));
+        auditService.record("ATTACHMENT_DELETED", AuditService.ATTACHMENT, id,
+                Map.of("fileName", attachment.getFileName(),
+                        "milestoneId", attachment.getMilestoneId()),
+                null);
     }
 
     public List<AttachmentDto> listForMilestone(Long milestoneId) {
         List<Attachment> attachments = attachmentMapper.selectList(new LambdaQueryWrapper<Attachment>()
                 .eq(Attachment::getMilestoneId, milestoneId)
+                .isNull(Attachment::getDeletedAt)
                 .orderByAsc(Attachment::getCreatedAt));
         Map<Long, User> users = loadUsers(attachments.stream().map(Attachment::getUploadedBy)
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
@@ -206,15 +219,24 @@ public class AttachmentService {
         }).toList();
     }
 
-    public void deleteObjectsForMilestone(Long milestoneId) {
-        attachmentMapper.selectList(new LambdaQueryWrapper<Attachment>()
-                        .eq(Attachment::getMilestoneId, milestoneId))
-                .forEach(a -> storageService.remove(a.getObjectKey()));
+    /** 节点进回收站时，其附件一并软删除；存储对象保留，供恢复使用。 */
+    public void softDeleteForMilestone(Long milestoneId, OffsetDateTime at) {
+        attachmentMapper.update(null, new LambdaUpdateWrapper<Attachment>()
+                .eq(Attachment::getMilestoneId, milestoneId)
+                .isNull(Attachment::getDeletedAt)
+                .set(Attachment::getDeletedAt, at));
+    }
+
+    /** 节点从回收站恢复时，恢复其全部附件。 */
+    public void restoreForMilestone(Long milestoneId) {
+        attachmentMapper.update(null, new LambdaUpdateWrapper<Attachment>()
+                .eq(Attachment::getMilestoneId, milestoneId)
+                .set(Attachment::getDeletedAt, null));
     }
 
     private Attachment requireAttachment(Long id) {
         Attachment attachment = attachmentMapper.selectById(id);
-        if (attachment == null) {
+        if (attachment == null || attachment.getDeletedAt() != null) {
             throw BizException.notFound("附件不存在");
         }
         return attachment;

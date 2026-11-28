@@ -2,6 +2,7 @@ package com.company.pms.project.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.PageResult;
@@ -74,6 +75,7 @@ public class ProjectService {
     private final SettingService settingService;
     private final ProjectAccessService accessService;
     private final NotificationService notificationService;
+    private final AuditService auditService;
     private final Clock clock;
 
     public PageResult<ProjectListItemDto> list(ProjectQuery query) {
@@ -181,6 +183,7 @@ public class ProjectService {
         if (request.status() == ProjectStatus.ARCHIVED && !accessService.canOwnerLevel(project)) {
             throw BizException.forbidden("仅项目负责人可归档项目");
         }
+        String previousStatus = project.getStatus();
         applyStatus(project, request.status());
         if (request.version() != null) {
             project.setVersion(request.version());
@@ -188,12 +191,15 @@ public class ProjectService {
         if (projectMapper.updateById(project) == 0) {
             throw BizException.versionConflict();
         }
+        auditService.record("PROJECT_STATUS_CHANGED", AuditService.PROJECT, id,
+                Map.of("status", previousStatus), Map.of("status", project.getStatus()));
         return toDetail(projectMapper.selectById(id));
     }
 
     @Transactional
     public ProjectDetailDto archive(Long id, Integer version) {
         Project project = accessService.requireOwnerLevel(id);
+        String previousStatus = project.getStatus();
         project.setStatus(ProjectStatus.ARCHIVED.name());
         if (version != null) {
             project.setVersion(version);
@@ -201,6 +207,8 @@ public class ProjectService {
         if (projectMapper.updateById(project) == 0) {
             throw BizException.versionConflict();
         }
+        auditService.record("PROJECT_ARCHIVED", AuditService.PROJECT, id,
+                Map.of("status", previousStatus), Map.of("status", ProjectStatus.ARCHIVED.name()));
         return toDetail(projectMapper.selectById(id));
     }
 
@@ -233,6 +241,8 @@ public class ProjectService {
                 projectMemberMapper.updateById(oldMember);
             }
         }
+        auditService.record("PROJECT_OWNER_CHANGED", AuditService.PROJECT, id,
+                Map.of("ownerId", oldOwnerId), Map.of("ownerId", newOwner.getId()));
         return toDetail(projectMapper.selectById(id));
     }
 
@@ -256,6 +266,8 @@ public class ProjectService {
                 "你已被加入项目", "你已被加入项目「" + project.getName() + "」，角色："
                         + roleLabel(request.projectRole().name()),
                 projectId, null, "/?project=" + projectId, null);
+        auditService.record("MEMBER_ADDED", AuditService.MEMBER, user.getId(), null,
+                Map.of("projectId", projectId, "role", request.projectRole().name()));
         return toMemberDtos(projectId);
     }
 
@@ -272,8 +284,12 @@ public class ProjectService {
         if (Objects.equals(project.getOwnerId(), userId)) {
             throw BizException.badRequest("不能修改项目负责人的成员角色");
         }
+        String previousRole = member.getProjectRole();
         member.setProjectRole(request.projectRole().name());
         projectMemberMapper.updateById(member);
+        auditService.record("MEMBER_ROLE_CHANGED", AuditService.MEMBER, userId,
+                Map.of("projectId", projectId, "role", previousRole),
+                Map.of("projectId", projectId, "role", member.getProjectRole()));
         return toMemberDtos(projectId);
     }
 
@@ -288,6 +304,8 @@ public class ProjectService {
             throw BizException.notFound("项目成员不存在");
         }
         projectMemberMapper.deleteById(member.getId());
+        auditService.record("MEMBER_REMOVED", AuditService.MEMBER, userId,
+                Map.of("projectId", projectId, "role", member.getProjectRole()), null);
         return toMemberDtos(projectId);
     }
 

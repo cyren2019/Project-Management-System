@@ -1,8 +1,10 @@
 package com.company.pms.milestone.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.company.pms.attachment.dto.AttachmentDto;
 import com.company.pms.attachment.service.AttachmentService;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
 import com.company.pms.common.dto.DictRef;
 import com.company.pms.common.dto.UserRef;
@@ -31,6 +33,8 @@ import com.company.pms.user.mapper.UserMapper;
 import com.company.pms.user.service.UserService;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,12 +59,14 @@ public class MilestoneService {
     private final UserMapper userMapper;
     private final AttachmentService attachmentService;
     private final NotificationService notificationService;
+    private final AuditService auditService;
     private final Clock clock;
 
     public List<MilestoneDto> listByProject(Long projectId) {
         accessService.requireReadable(projectId);
         List<Milestone> milestones = milestoneMapper.selectList(new LambdaQueryWrapper<Milestone>()
                 .eq(Milestone::getProjectId, projectId)
+                .isNull(Milestone::getDeletedAt)
                 .orderByAsc(Milestone::getPlannedDate)
                 .orderByAsc(Milestone::getId));
         Map<Long, User> owners = loadUsers(milestones.stream().map(Milestone::getOwnerId)
@@ -104,6 +110,8 @@ public class MilestoneService {
         milestone.setVersion(0);
         milestoneMapper.insert(milestone);
         projectService.recalculateProgress(projectId);
+        auditService.record("MILESTONE_CREATED", AuditService.MILESTONE, milestone.getId(),
+                null, snapshot(milestone));
 
         if (!Objects.equals(owner.getId(), SecurityUtils.currentUserId())) {
             notifyAssigned(project, milestone);
@@ -126,6 +134,7 @@ public class MilestoneService {
         }
         MilestoneStatus previousStatus = MilestoneStatus.valueOf(milestone.getStatus());
         Long previousOwner = milestone.getOwnerId();
+        Map<String, Object> before = snapshot(milestone);
 
         if (manager) {
             dictType(request.typeCode());
@@ -161,6 +170,7 @@ public class MilestoneService {
                 && !Objects.equals(milestone.getOwnerId(), SecurityUtils.currentUserId())) {
             notifyAssigned(project, milestone);
         }
+        auditService.record("MILESTONE_UPDATED", AuditService.MILESTONE, id, before, snapshot(milestone));
         return toDetail(milestoneMapper.selectById(id), accessService.requireProject(project.getId()));
     }
 
@@ -178,6 +188,7 @@ public class MilestoneService {
         if (!accessService.canReportOnMilestone(project, milestone)) {
             throw BizException.forbidden("无权修改该节点");
         }
+        Map<String, Object> before = snapshot(milestone);
         applyStatus(milestone, request.status(), request.completedDate());
         if (request.version() != null) {
             milestone.setVersion(request.version());
@@ -186,6 +197,8 @@ public class MilestoneService {
             throw BizException.versionConflict();
         }
         projectService.recalculateProgress(project.getId());
+        auditService.record("MILESTONE_STATUS_CHANGED", AuditService.MILESTONE, id, before,
+                snapshot(milestone));
         return toDetail(milestoneMapper.selectById(id), project);
     }
 
@@ -194,14 +207,69 @@ public class MilestoneService {
         Milestone milestone = requireMilestone(id);
         Project project = accessService.requireManageable(milestone.getProjectId());
         ensureProjectActive(project);
-        attachmentService.deleteObjectsForMilestone(id);
-        milestoneMapper.deleteById(id);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        Map<String, Object> before = snapshot(milestone);
+        markDeleted(id, now);
+        attachmentService.softDeleteForMilestone(id, now);
         projectService.recalculateProgress(project.getId());
+        auditService.record("MILESTONE_DELETED", AuditService.MILESTONE, id, before, null);
+    }
+
+    /** 回收站：列出已软删除的节点，仅项目管理者可见。 */
+    public List<MilestoneDto> listDeleted(Long projectId) {
+        accessService.requireManageable(projectId);
+        List<Milestone> milestones = milestoneMapper.selectList(new LambdaQueryWrapper<Milestone>()
+                .eq(Milestone::getProjectId, projectId)
+                .isNotNull(Milestone::getDeletedAt)
+                .orderByDesc(Milestone::getDeletedAt));
+        Map<Long, User> owners = loadUsers(milestones.stream().map(Milestone::getOwnerId)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<String, DictItem> types = dictionaryService
+                .listByCategory(DictCategory.MILESTONE_TYPE, false).stream()
+                .collect(Collectors.toMap(DictItem::getCode, Function.identity(), (a, b) -> a));
+        LocalDate today = LocalDate.now(clock);
+        return milestones.stream().map(m -> toDto(m, owners, types, today)).toList();
+    }
+
+    @Transactional
+    public MilestoneDetailDto restore(Long id) {
+        Milestone milestone = milestoneMapper.selectById(id);
+        if (milestone == null || milestone.getDeletedAt() == null) {
+            throw BizException.notFound("节点不存在或不在回收站");
+        }
+        Project project = accessService.requireManageable(milestone.getProjectId());
+        ensureProjectActive(project);
+        milestoneMapper.update(null, new LambdaUpdateWrapper<Milestone>()
+                .eq(Milestone::getId, id)
+                .set(Milestone::getDeletedAt, null));
+        attachmentService.restoreForMilestone(id);
+        projectService.recalculateProgress(project.getId());
+        auditService.record("MILESTONE_RESTORED", AuditService.MILESTONE, id, null,
+                snapshot(milestone));
+        return toDetail(milestoneMapper.selectById(id), project);
+    }
+
+    private Map<String, Object> snapshot(Milestone milestone) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("name", milestone.getName());
+        map.put("typeCode", milestone.getTypeCode());
+        map.put("plannedDate", milestone.getPlannedDate() == null ? null
+                : milestone.getPlannedDate().toString());
+        map.put("status", milestone.getStatus());
+        map.put("ownerId", milestone.getOwnerId());
+        map.put("importance", milestone.getImportance());
+        return map;
+    }
+
+    private void markDeleted(Long id, OffsetDateTime at) {
+        milestoneMapper.update(null, new LambdaUpdateWrapper<Milestone>()
+                .eq(Milestone::getId, id)
+                .set(Milestone::getDeletedAt, at));
     }
 
     private Milestone requireMilestone(Long id) {
         Milestone milestone = milestoneMapper.selectById(id);
-        if (milestone == null) {
+        if (milestone == null || milestone.getDeletedAt() != null) {
             throw BizException.notFound("节点不存在");
         }
         return milestone;

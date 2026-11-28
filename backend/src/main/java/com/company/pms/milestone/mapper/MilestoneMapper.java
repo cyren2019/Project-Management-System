@@ -15,6 +15,7 @@ public interface MilestoneMapper extends BaseMapper<Milestone> {
                    count(*) FILTER (WHERE status = 'DONE') AS done
             FROM milestones
             WHERE project_id = #{projectId}
+              AND deleted_at IS NULL
             """)
     MilestoneStats statsForProject(@Param("projectId") Long projectId);
 
@@ -23,6 +24,7 @@ public interface MilestoneMapper extends BaseMapper<Milestone> {
             JOIN projects p ON p.id = m.project_id
             WHERE m.status = 'PENDING'
               AND m.planned_date BETWEEN #{from} AND #{to}
+              AND m.deleted_at IS NULL
               AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
             """)
     List<Milestone> findDueSoon(@Param("from") LocalDate from, @Param("to") LocalDate to);
@@ -32,6 +34,7 @@ public interface MilestoneMapper extends BaseMapper<Milestone> {
             JOIN projects p ON p.id = m.project_id
             WHERE m.status = 'PENDING'
               AND m.planned_date < #{today}
+              AND m.deleted_at IS NULL
               AND p.status NOT IN ('ARCHIVED', 'COMPLETED', 'TERMINATED')
             """)
     List<Milestone> findOverdue(@Param("today") LocalDate today);

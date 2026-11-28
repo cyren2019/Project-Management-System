@@ -22,4 +22,7 @@ public class Attachment {
     private Long uploadedBy;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
+
+    /** 软删除时间；非空表示已随节点或单独删除进回收站。 */
+    private OffsetDateTime deletedAt;
 }

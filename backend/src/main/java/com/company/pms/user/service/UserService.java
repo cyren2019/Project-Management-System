@@ -164,6 +164,16 @@ public class UserService {
                 .toList();
     }
 
+    /** 按 id 批量取用户，用于回显已选人员；不过滤状态，避免停用后姓名显示成 id。 */
+    public List<UserLookupItem> lookupByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return userMapper.selectBatchIds(ids).stream()
+                .map(u -> new UserLookupItem(u.getId(), u.getUsername(), u.getDisplayName()))
+                .toList();
+    }
+
     @Transactional
     public void ensureBootstrapAdmin(String username, String rawPassword, String displayName) {
         String normalized = username.trim().toLowerCase(Locale.ROOT);

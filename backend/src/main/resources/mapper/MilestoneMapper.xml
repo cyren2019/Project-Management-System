@@ -7,6 +7,7 @@
     SELECT m.*
     FROM milestones m
     WHERE m.planned_date BETWEEN #{from} AND #{to}
+      AND m.deleted_at IS NULL
       AND m.project_id IN
       <foreach collection="projectIds" item="pid" open="(" separator="," close=")">
         #{pid}

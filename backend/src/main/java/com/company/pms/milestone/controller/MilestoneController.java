@@ -56,4 +56,16 @@ public class MilestoneController {
     public void delete(@PathVariable Long id) {
         milestoneService.delete(id);
     }
+
+    /** 回收站：列出该项目已软删除的节点，仅项目管理者可见。 */
+    @GetMapping("/api/projects/{projectId}/recycle")
+    public List<MilestoneDto> recycle(@PathVariable Long projectId) {
+        return milestoneService.listDeleted(projectId);
+    }
+
+    /** 从回收站恢复节点及其附件。 */
+    @PostMapping("/api/milestones/{id}/restore")
+    public MilestoneDetailDto restore(@PathVariable Long id) {
+        return milestoneService.restore(id);
+    }
 }
