@@ -124,8 +124,25 @@ pnpm lint
 pnpm build
 
 cd ../backend
-./mvnw test        # 单元测试
+./mvnw test        # 单元测试 + 集成测试
 ./mvnw -DskipTests package
+```
+
+后端集成测试用 Testcontainers 自动拉起 PostgreSQL 与 Redis，需要本机 Docker 可用（CI 上开箱即用）。
+
+**Windows 上 Testcontainers 连不上 Docker Desktop 时的备用方式**：手动起两个容器，让测试连接外部数据库。
+
+```powershell
+docker run -d --name pms-test-db -p 55432:5432 -e POSTGRES_PASSWORD=test -e POSTGRES_DB=pms postgres:16-alpine
+docker run -d --name pms-test-redis -p 56379:6379 redis:7-alpine
+
+cd backend
+mvn test -Dpms.test.external=true `
+  -Dspring.datasource.url=jdbc:postgresql://localhost:55432/pms `
+  -Dspring.datasource.username=postgres -Dspring.datasource.password=test `
+  -Dspring.data.redis.host=localhost -Dspring.data.redis.port=56379
+
+docker rm -f pms-test-db pms-test-redis
 ```
 
 ## 生产部署
