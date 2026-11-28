@@ -5,9 +5,9 @@
         <router-link to="/" class="brand">PMS</router-link>
 
         <nav class="main-nav">
-          <router-link to="/" class="nav-item">工作台</router-link>
-          <router-link to="/dashboard" class="nav-item">统计看板</router-link>
-          <router-link to="/notifications" class="nav-item">通知</router-link>
+          <router-link to="/" class="nav-item">{{ t('nav.workspace') }}</router-link>
+          <router-link to="/dashboard" class="nav-item">{{ t('nav.dashboard') }}</router-link>
+          <router-link to="/notifications" class="nav-item">{{ t('nav.notifications') }}</router-link>
         </nav>
 
         <div class="header-spacer" />
@@ -18,20 +18,20 @@
           :icon="Plus"
           @click="workspace.openCreateProject()"
         >
-          新建项目
+          {{ t('project.newProject') }}
         </el-button>
 
         <el-dropdown v-if="auth.isSysAdmin" trigger="click" @command="onAdminCommand">
           <el-button text>
-            后台管理
+            {{ t('nav.admin') }}
             <el-icon class="el-icon--right"><ArrowDown /></el-icon>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="users">用户管理</el-dropdown-item>
-              <el-dropdown-item command="dictionaries">字典管理</el-dropdown-item>
-              <el-dropdown-item command="templates">模板与字段</el-dropdown-item>
-              <el-dropdown-item command="settings">系统参数</el-dropdown-item>
+              <el-dropdown-item command="users">{{ t('nav.users') }}</el-dropdown-item>
+              <el-dropdown-item command="dictionaries">{{ t('nav.dictionaries') }}</el-dropdown-item>
+              <el-dropdown-item command="templates">{{ t('nav.templates') }}</el-dropdown-item>
+              <el-dropdown-item command="settings">{{ t('nav.settings') }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -41,8 +41,8 @@
           :href="repoUrl"
           target="_blank"
           rel="noreferrer"
-          title="GitHub 仓库"
-          aria-label="GitHub 仓库"
+          :title="t('app.github')"
+          :aria-label="t('app.github')"
         >
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
             <path
@@ -53,7 +53,9 @@
         </a>
 
         <el-tooltip
-          :content="updateAvailable ? `有新版本 v${latestVersion}` : `当前版本 v${appVersion}`"
+          :content="updateAvailable
+            ? t('app.latestVersion', { version: latestVersion })
+            : t('app.currentVersion', { version: appVersion })"
           placement="bottom"
         >
           <a
@@ -68,8 +70,30 @@
           <span v-else class="version-badge">v{{ appVersion }}</span>
         </el-tooltip>
 
+        <el-dropdown trigger="click" @command="onLocaleCommand">
+          <el-button circle text :title="t('app.language')" :aria-label="t('app.language')">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <ellipse cx="12" cy="12" rx="4" ry="9" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="M3.5 9h17M3.5 15h17" fill="none" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item
+                v-for="item in SUPPORTED_LOCALES"
+                :key="item.value"
+                :command="item.value"
+              >
+                {{ item.label }}
+                <el-icon v-if="locale === item.value" class="pms-swatch-check"><Check /></el-icon>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+
         <el-dropdown trigger="click" @command="onThemeCommand">
-          <el-button circle text title="主题" aria-label="主题">
+          <el-button circle text :title="t('app.theme')" :aria-label="t('app.theme')">
             <el-icon :size="18"><Brush /></el-icon>
           </el-button>
           <template #dropdown>
@@ -80,11 +104,11 @@
                 :command="item.value"
               >
                 <span class="pms-swatch" :style="{ background: item.swatch }" />
-                {{ item.label }}
+                {{ themeLabel(item.value) }}
                 <el-icon v-if="theme.theme === item.value" class="pms-swatch-check"><Check /></el-icon>
               </el-dropdown-item>
-              <el-dropdown-item divided command="light">浅色模式</el-dropdown-item>
-              <el-dropdown-item command="dark">深色模式</el-dropdown-item>
+              <el-dropdown-item divided command="light">{{ t('app.lightMode') }}</el-dropdown-item>
+              <el-dropdown-item command="dark">{{ t('app.darkMode') }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -92,8 +116,8 @@
         <el-button
           circle
           text
-          :title="theme.mode === 'dark' ? '切换到浅色' : '切换到深色'"
-          :aria-label="theme.mode === 'dark' ? '切换到浅色' : '切换到深色'"
+          :title="theme.mode === 'dark' ? t('app.switchToLight') : t('app.switchToDark')"
+          :aria-label="theme.mode === 'dark' ? t('app.switchToLight') : t('app.switchToDark')"
           @click="theme.toggleMode()"
         >
           <el-icon :size="18">
@@ -119,8 +143,8 @@
               <el-dropdown-item disabled>
                 {{ roleLabel }}
               </el-dropdown-item>
-              <el-dropdown-item divided command="password">修改密码</el-dropdown-item>
-              <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+              <el-dropdown-item divided command="password">{{ t('auth.changePassword') }}</el-dropdown-item>
+              <el-dropdown-item command="logout">{{ t('auth.logout') }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -130,14 +154,14 @@
         <el-input
           v-model="workspace.filters.keyword"
           class="filter-search"
-          placeholder="搜索项目（任意字段值）"
+          :placeholder="t('workspace.searchPlaceholder')"
           clearable
           :prefix-icon="Search"
         />
         <el-select
           v-model="workspace.filters.typeCode"
           class="filter-select"
-          placeholder="项目类型"
+          :placeholder="t('workspace.filterType')"
           clearable
         >
           <el-option
@@ -150,7 +174,7 @@
         <el-select
           v-model="workspace.filters.status"
           class="filter-select"
-          placeholder="项目状态"
+          :placeholder="t('workspace.filterStatus')"
           clearable
         >
           <el-option
@@ -165,12 +189,14 @@
           class="filter-dates"
           type="daterange"
           value-format="YYYY-MM-DD"
-          range-separator="至"
-          start-placeholder="筛选开始"
-          end-placeholder="筛选结束"
+          range-separator="~"
+          :start-placeholder="t('workspace.filterStart')"
+          :end-placeholder="t('workspace.filterEnd')"
           :clearable="true"
         />
-        <el-button text :disabled="!hasFilters" @click="workspace.resetFilters()">清空筛选</el-button>
+        <el-button text :disabled="!hasFilters" @click="workspace.resetFilters()">
+          {{ t('workspace.clearFilters') }}
+        </el-button>
       </div>
     </header>
 
@@ -186,6 +212,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, Bell, Brush, Check, Moon, Plus, Search, Sunny } from '@element-plus/icons-vue'
 import ProjectFormDialog from '@/components/projects/ProjectFormDialog.vue'
@@ -195,11 +222,14 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
 import { useNotificationStore } from '@/stores/notifications'
 import { THEME_OPTIONS, useThemeStore, type ThemeName } from '@/stores/theme'
+import { SUPPORTED_LOCALES, setLocale, type AppLocale } from '@/i18n'
 import { systemApi } from '@/api/system'
 import { isNewer } from '@/utils/version'
 import { GLOBAL_ROLE_LABELS, PROJECT_STATUS_OPTIONS } from '@/constants'
 
 const REPO_URL = 'https://github.com/cyren2019/Project-Management-System'
+
+const { t, locale } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -249,6 +279,17 @@ function onThemeCommand(command: string) {
   theme.setTheme(command as ThemeName)
 }
 
+function themeLabel(value: ThemeName) {
+  if (value === 'pine') {
+    return t('app.themePine')
+  }
+  return value === 'clay' ? t('app.themeClay') : t('app.themeIndigo')
+}
+
+function onLocaleCommand(command: string) {
+  setLocale(command as AppLocale)
+}
+
 async function checkUpdate() {
   try {
     const release = await systemApi.latestRelease()
@@ -268,7 +309,7 @@ async function onUserCommand(command: string) {
     try {
       await auth.logout()
     } catch {
-      ElMessage.warning('退出登录请求失败，本地会话已清除')
+      ElMessage.warning(t('auth.logoutFailed'))
     }
     notifications.stopPolling()
     void router.push('/login')

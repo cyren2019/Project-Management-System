@@ -4,28 +4,28 @@
       <div class="brand-block">
         <div class="logo">PMS</div>
         <div>
-          <div class="brand-title">PMS 项目管理系统</div>
-          <div class="brand-sub">项目 · 里程碑 · 时间轴</div>
+          <div class="brand-title">{{ t('app.fullName') }}</div>
+          <div class="brand-sub">{{ t('app.tagline') }}</div>
         </div>
       </div>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent>
-        <el-form-item label="用户名" prop="username">
+        <el-form-item :label="t('auth.username')" prop="username">
           <el-input
             v-model="form.username"
             size="large"
-            placeholder="请输入用户名"
+            :placeholder="t('auth.usernamePlaceholder')"
             autocomplete="username"
             :prefix-icon="User"
           />
         </el-form-item>
-        <el-form-item label="密码" prop="password">
+        <el-form-item :label="t('auth.password')" prop="password">
           <el-input
             v-model="form.password"
             size="large"
             type="password"
             show-password
-            placeholder="请输入密码"
+            :placeholder="t('auth.passwordPlaceholder')"
             autocomplete="current-password"
             :prefix-icon="Lock"
             @keyup.enter="submit"
@@ -38,11 +38,11 @@
           :loading="loading"
           @click="submit"
         >
-          登录
+          {{ t('auth.login') }}
         </el-button>
       </el-form>
 
-      <div class="login-foot">内部系统，请使用管理员分配的账号登录</div>
+      <div class="login-foot">{{ t('auth.footNote') }}</div>
     </div>
   </div>
 </template>
@@ -50,6 +50,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Lock, User } from '@element-plus/icons-vue'
 import { ensureCsrf } from '@/api/http'
@@ -59,14 +60,15 @@ import { useAuthStore } from '@/stores/auth'
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 const form = reactive({ username: '', password: '' })
 
 const rules: FormRules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+  username: [{ required: true, message: () => t('auth.usernameRequired'), trigger: 'blur' }],
+  password: [{ required: true, message: () => t('auth.passwordRequired'), trigger: 'blur' }]
 }
 
 async function submit() {
@@ -82,7 +84,7 @@ async function submit() {
     await ensureCsrf()
     const user = await auth.login(form.username.trim(), form.password)
     if (user.mustChangePassword) {
-      ElMessage.warning('首次登录请先修改密码')
+      ElMessage.warning(t('auth.firstLoginChangePassword'))
       await router.replace('/change-password')
       return
     }

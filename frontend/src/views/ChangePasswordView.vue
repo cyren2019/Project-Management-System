@@ -2,9 +2,9 @@
   <div class="password-page">
     <div class="password-card">
       <div class="card-head">
-        <div class="title">修改密码</div>
+        <div class="title">{{ t('auth.changePassword') }}</div>
         <div class="sub">
-          {{ mustChange ? '首次登录或密码被重置后，需要先设置新密码才能继续使用系统。' : '定期更换密码有助于保护账号安全。' }}
+          {{ mustChange ? t('auth.changePasswordHintMust') : t('auth.changePasswordHint') }}
         </div>
       </div>
 
@@ -13,18 +13,18 @@
         type="warning"
         :closable="false"
         show-icon
-        title="当前为临时密码状态"
+        :title="t('auth.tempPasswordNotice')"
         class="notice"
       />
 
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent>
-        <el-form-item label="原密码" prop="oldPassword">
+        <el-form-item :label="t('auth.oldPassword')" prop="oldPassword">
           <el-input v-model="form.oldPassword" type="password" show-password size="large" />
         </el-form-item>
-        <el-form-item label="新密码" prop="newPassword">
+        <el-form-item :label="t('auth.newPassword')" prop="newPassword">
           <el-input v-model="form.newPassword" type="password" show-password size="large" />
         </el-form-item>
-        <el-form-item label="确认新密码" prop="confirmPassword">
+        <el-form-item :label="t('auth.confirmPassword')" prop="confirmPassword">
           <el-input
             v-model="form.confirmPassword"
             type="password"
@@ -34,15 +34,15 @@
           />
         </el-form-item>
         <el-button type="primary" size="large" class="submit" :loading="loading" @click="submit">
-          保存新密码
+          {{ t('auth.saveNewPassword') }}
         </el-button>
       </el-form>
 
       <div v-if="!mustChange" class="foot">
-        <el-button text @click="router.push('/')">返回工作台</el-button>
+        <el-button text @click="router.push('/')">{{ t('auth.backToWorkspace') }}</el-button>
       </div>
       <div v-else class="foot">
-        <el-button text @click="logout">退出登录</el-button>
+        <el-button text @click="logout">{{ t('auth.logout') }}</el-button>
       </div>
     </div>
   </div>
@@ -51,6 +51,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { authApi } from '@/api/auth'
 import { errorMessage } from '@/api/http'
@@ -58,6 +59,7 @@ import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
@@ -66,17 +68,17 @@ const form = reactive({ oldPassword: '', newPassword: '', confirmPassword: '' })
 const mustChange = computed(() => !!auth.user?.mustChangePassword)
 
 const rules: FormRules = {
-  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  oldPassword: [{ required: true, message: () => t('auth.oldPasswordRequired'), trigger: 'blur' }],
   newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 8, max: 72, message: '密码长度需为 8-72 位', trigger: 'blur' }
+    { required: true, message: () => t('auth.newPasswordRequired'), trigger: 'blur' },
+    { min: 8, max: 72, message: () => t('auth.passwordRule'), trigger: 'blur' }
   ],
   confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    { required: true, message: () => t('auth.confirmRequired'), trigger: 'blur' },
     {
       validator: (_rule, value: string, callback) => {
         if (value !== form.newPassword) {
-          callback(new Error('两次输入的密码不一致'))
+          callback(new Error(t('auth.passwordMismatch')))
           return
         }
         callback()
@@ -98,7 +100,7 @@ async function submit() {
   try {
     const user = await authApi.changePassword(form.oldPassword, form.newPassword)
     auth.setUser(user)
-    ElMessage.success('密码已更新')
+    ElMessage.success(t('auth.passwordUpdated'))
     await router.replace('/')
   } catch (error) {
     ElMessage.error(errorMessage(error))

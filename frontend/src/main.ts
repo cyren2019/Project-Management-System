@@ -11,6 +11,7 @@ import router from './router'
 import { ensureCsrf } from './api/http'
 import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
+import { i18n } from './i18n'
 
 async function bootstrap() {
   await ensureCsrf().catch(() => undefined)
@@ -18,6 +19,7 @@ async function bootstrap() {
   app.use(createPinia())
   // 在挂载前应用主题，避免首屏闪白
   useThemeStore()
+  app.use(i18n)
   app.use(router)
   app.use(ElementPlus, { locale: zhCn })
   for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
