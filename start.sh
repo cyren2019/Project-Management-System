@@ -2,8 +2,15 @@
 set -eu
 cd "$(dirname "$0")"
 
-echo "正在构建并启动项目管理系统..."
-docker compose up -d --build
+# 默认只启动，不重建（镜像不存在时 Compose 会自动构建）。
+# 代码改动后需要重建镜像时运行: ./start.sh --build
+if [ "${1:-}" = "--build" ]; then
+  echo "正在构建并启动项目管理系统..."
+  docker compose up -d --build
+else
+  echo "正在启动项目管理系统..."
+  docker compose up -d
+fi
 
 echo ""
 echo "系统地址: http://localhost:8088"

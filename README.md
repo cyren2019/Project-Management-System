@@ -37,7 +37,7 @@ docker-compose.yml   本地开发基础设施（PostgreSQL / Redis / 可选 MinI
 环境要求只有 Docker（含 Compose）。在项目根目录执行：
 
 ```bash
-docker compose up -d --build
+./start.sh
 ```
 
 Windows PowerShell 也可双击/执行：
@@ -46,10 +46,16 @@ Windows PowerShell 也可双击/执行：
 .\start.ps1
 ```
 
-首次启动会构建后端镜像与前端静态资源，并自动创建数据库、字典和管理员账号。启动完成后打开：
+首次启动会自动构建后端镜像与前端静态资源，并自动创建数据库、字典和管理员账号。启动完成后打开：
 
 - 地址：**http://localhost:8088**
 - 账号：**admin / Admin@12345**（首次登录必须修改密码）
+
+修改代码后需要重建镜像时，加上构建参数（`./start.sh --build` 或 `.\start.ps1 -Build`），等价于：
+
+```bash
+docker compose up -d --build
+```
 
 常用命令：
 
