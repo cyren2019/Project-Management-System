@@ -38,3 +38,6 @@ backups/
 # Local verification artifacts
 .tmp-*
 page-*.png
+AGENTS.md
+GLOSSARY.md
+CLAUDE.md
