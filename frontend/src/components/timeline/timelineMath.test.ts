@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isoWeekNumber } from '@/utils/date'
 import {
   ZOOM_PRESETS,
   buildMonthGroups,
@@ -70,6 +71,15 @@ describe('timelineMath', () => {
     expect(ticks[0].left).toBe(0)
     const covered = ticks.reduce((sum, tick) => sum + tick.width, 0)
     expect(covered).toBe(30 * 28)
+  })
+
+  it('labels week ticks with ISO week numbers', () => {
+    const ticks = buildWeekTicks('2026-11-01', '2026-11-30', 28)
+    expect(ticks[0].label).toBe('第44周')
+    expect(ticks[1].label).toBe('第45周')
+    expect(isoWeekNumber('2026-01-01')).toBe(1)
+    expect(isoWeekNumber('2025-12-29')).toBe(1)
+    expect(isoWeekNumber('2027-01-01')).toBe(53)
   })
 
   it('computes weekend gradient offset from the view start weekday', () => {

@@ -1,6 +1,7 @@
 import {
   addDays,
   diffDays,
+  isoWeekNumber,
   isWeekend,
   parseDate,
   weekdayLabel
@@ -342,7 +343,7 @@ export function buildWeekTicks(viewStart: string, viewEnd: string, dayWidth: num
     const days = diffDays(clippedEnd.format('YYYY-MM-DD'), clippedStart.format('YYYY-MM-DD')) + 1
     ticks.push({
       key: weekStart.format('YYYY-MM-DD'),
-      label: `${weekStart.month() + 1}/${weekStart.date()}`,
+      label: `第${isoWeekNumber(weekStart.format('YYYY-MM-DD'))}周`,
       left: diffDays(clippedStart.format('YYYY-MM-DD'), viewStart) * dayWidth,
       width: days * dayWidth,
       isToday: !!today && !parseDate(today).isBefore(clippedStart, 'day')

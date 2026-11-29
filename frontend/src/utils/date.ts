@@ -50,6 +50,14 @@ export function weekdayLabel(value: string): string {
   return ['日', '一', '二', '三', '四', '五', '六'][parseDate(value).day()]
 }
 
+/** ISO 8601 周序号：周一为一周起点，包含当年第一个周四的那周为第 1 周。 */
+export function isoWeekNumber(value: string): number {
+  const date = parseDate(value)
+  const thursday = date.add(4 - (date.day() || 7), 'day')
+  const yearStart = parseDate(`${thursday.year()}-01-01`)
+  return Math.ceil((thursday.diff(yearStart, 'day') + 1) / 7)
+}
+
 export function clampDate(value: string, min: string, max: string): string {
   if (parseDate(value).isBefore(parseDate(min))) {
     return min
