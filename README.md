@@ -4,6 +4,16 @@
 
 界面支持三套配色（靛青 / 松绿 / 赭石）与明暗两种模式，中英双语切换，并在页头提示新版本。
 
+## 界面预览
+
+| 工作台（负责 / 参与 / 公开分组，日～年连续缩放） | 项目详情抽屉 |
+| --- | --- |
+| ![工作台](docs/images/workspace.png) | ![项目详情](docs/images/project-drawer.png) |
+
+| 统计看板 | 日志中心 |
+| --- | --- |
+| ![统计看板](docs/images/dashboard.png) | ![日志中心](docs/images/logs.png) |
+
 ## 技术栈
 
 - 后端：Java 21、Spring Boot 3.3、Spring Security（Cookie Session + CSRF）、MyBatis-Plus、Flyway、PostgreSQL 16、Redis 7
