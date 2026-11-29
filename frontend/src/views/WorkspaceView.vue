@@ -1,50 +1,31 @@
 <template>
   <div class="workspace">
-    <div class="workspace-body">
-      <aside class="project-pane">
-        <ProjectListPanel
-          :projects="workspace.projects"
-          :folders="workspace.folders"
-          :total="workspace.projectsTotal"
-          :loading="workspace.projectsLoading"
-          :has-more="workspace.hasMoreProjects"
-          :selected-id="workspace.selectedProjectId"
-          @select="onSelectProject"
-          @open-detail="onOpenProject"
-          @load-more="workspace.loadMoreProjects"
-        />
-      </aside>
-
-      <section class="timeline-pane" :class="{ 'has-cards': workspace.selectedProjectId != null }">
-        <el-alert
-          v-if="workspace.truncated"
-          class="truncate-alert"
-          type="warning"
-          :closable="false"
-          show-icon
-          title="结果过多，已截断显示"
-          description="请缩小筛选条件或时间范围以查看更多内容。"
-        />
-        <TimelineView
-          v-if="workspace.timeline"
-          :rows="workspace.timeline.rows"
-          :view-from="workspace.viewFrom"
-          :view-to="workspace.viewTo"
-          :zoom="workspace.zoom"
-          :selected-project-id="workspace.selectedProjectId"
-          :selected-milestone-id="workspace.selectedMilestoneId"
-          :loading="workspace.timelineLoading"
-          @select-project="onSelectProject"
-          @select-milestone="onSelectMilestone"
-          @update-range="onUpdateRange"
-          @reset-view="workspace.resetView()"
-          @zoom="onZoom"
-        />
-        <div v-else class="timeline-loading">
-          <el-skeleton :rows="8" animated />
-        </div>
-      </section>
+    <div v-if="workspace.truncated" class="truncate-bar">
+      <el-icon><Warning /></el-icon>
+      <span>结果过多，已截断显示。请缩小筛选条件或时间范围以查看更多内容。</span>
     </div>
+
+    <TimelineView
+      :rows="boardRows"
+      :view-from="workspace.viewFrom"
+      :view-to="workspace.viewTo"
+      :zoom="workspace.zoom"
+      :selected-project-id="workspace.selectedProjectId"
+      :selected-milestone-id="workspace.selectedMilestoneId"
+      :importance-threshold="workspace.importanceThreshold"
+      :node-cards-visible="workspace.nodeCardsVisible"
+      :loading="workspace.timelineLoading || workspace.projectsLoading"
+      @select-project="onSelectProject"
+      @open-project="onOpenProject"
+      @toggle-project="onToggleProject"
+      @select-milestone="onSelectMilestone"
+      @update-range="onUpdateRange"
+      @reset-view="workspace.resetView()"
+      @zoom="onZoom"
+      @update:importance="onThresholdChange"
+      @load-more="workspace.loadMoreProjects"
+      @toggle-node-cards="workspace.toggleNodeCards"
+    />
 
     <NodeCardPanel
       v-if="workspace.selectedProjectId != null"
@@ -52,10 +33,10 @@
       :milestones="workspace.importanceFilteredMilestones"
       :total="workspace.nodeCounts.total"
       :shown="workspace.nodeCounts.shown"
-      :threshold="workspace.importanceThreshold"
       :loading="workspace.projectMilestonesLoading"
-      @update:threshold="onThresholdChange"
-      @select="onSelectMilestone"
+      :collapsed="!workspace.nodeCardsVisible"
+      @toggle="workspace.toggleNodeCards"
+      @select="onSelectMilestoneFromCard"
     />
 
     <ProjectDrawer v-if="workspace.drawer === 'project'" />
@@ -64,14 +45,15 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import ProjectListPanel from '@/components/projects/ProjectListPanel.vue'
+import { Warning } from '@element-plus/icons-vue'
 import TimelineView from '@/components/timeline/TimelineView.vue'
 import NodeCardPanel from '@/components/milestones/NodeCardPanel.vue'
 import ProjectDrawer from '@/components/projects/ProjectDrawer.vue'
 import MilestoneDrawer from '@/components/milestones/MilestoneDrawer.vue'
+import { buildBoardRows } from '@/components/timeline/boardRows'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
 import type { ZoomLevel } from '@/components/timeline/timelineMath'
@@ -84,6 +66,18 @@ const dictionaries = useDictionaryStore()
 let hydrating = false
 let reloadTimer: number | undefined
 let timelineTimer: number | undefined
+
+/** 左侧信息列与右侧轨道共用同一份行数据，行高和对齐由 boardRows 保证。 */
+const boardRows = computed(() => buildBoardRows({
+  projects: workspace.projects,
+  folders: workspace.folders,
+  timelineRows: workspace.timeline?.rows ?? [],
+  expandedProjects: workspace.expandedProjects,
+  milestonesByProject: workspace.milestonesCache,
+  importanceThreshold: workspace.importanceThreshold,
+  hasMore: workspace.hasMoreProjects,
+  total: workspace.projectsTotal
+}))
 
 function normalizeQuery(query: LocationQuery | Record<string, string>): string {
   const entries = Object.entries(query)
@@ -147,11 +141,20 @@ function onSelectProject(projectId: number) {
   void workspace.selectProject(projectId)
 }
 
+function onToggleProject(projectId: number) {
+  workspace.toggleProject(projectId)
+}
+
 function onOpenProject(projectId: number) {
   workspace.openProjectDrawer(projectId).catch(() => ElMessage.error('项目不存在或无权查看'))
 }
 
-function onSelectMilestone(milestoneId: number) {
+function onSelectMilestone(milestoneId: number, projectId: number) {
+  workspace.openMilestoneDrawer(milestoneId, projectId)
+    .catch(() => ElMessage.error('节点不存在或无权查看'))
+}
+
+function onSelectMilestoneFromCard(milestoneId: number) {
   workspace.openMilestoneDrawer(milestoneId, workspace.selectedProjectId)
     .catch(() => ElMessage.error('节点不存在或无权查看'))
 }
@@ -241,49 +244,18 @@ onBeforeUnmount(() => {
   flex-direction: column;
   position: relative;
   overflow: hidden;
-}
-
-.workspace-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
-.project-pane {
-  width: 300px;
-  flex: 0 0 300px;
-  min-height: 0;
   background: var(--pms-surface);
-  border-right: 1px solid var(--pms-border);
+}
+
+.truncate-bar {
+  flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-}
-
-.timeline-pane {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.timeline-pane.has-cards {
-  padding-bottom: 148px;
-  box-sizing: border-box;
-}
-
-.timeline-loading {
-  padding: 24px;
-}
-
-.truncate-alert {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  max-width: 520px;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: var(--pms-warning);
+  background: var(--pms-fill-soft);
+  border-bottom: 1px solid var(--pms-border);
 }
 </style>

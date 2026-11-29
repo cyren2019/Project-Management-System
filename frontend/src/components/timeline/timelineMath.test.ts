@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DAY_WIDTH,
   buildMonthGroups,
+  buildMonthTicks,
+  buildQuarterTicks,
+  buildTopGroups,
   buildWeekTicks,
+  buildYearGroups,
   clipBar,
   dateToX,
+  gridStepFor,
   groupMilestonesByDate,
   maxStackCount,
   totalDaysBetween,
-  weekendOffset
+  weekendOffset,
+  zoomForSpan
 } from './timelineMath'
 
 describe('timelineMath', () => {
@@ -70,5 +77,65 @@ describe('timelineMath', () => {
     ])
     expect(groups['2026-11-25']).toHaveLength(2)
     expect(maxStackCount(groups)).toBe(2)
+  })
+})
+
+describe('timelineMath scales', () => {
+  it('uses readable per-day widths for each zoom', () => {
+    expect(DAY_WIDTH.day).toBeGreaterThan(DAY_WIDTH.week)
+    expect(DAY_WIDTH.week).toBeGreaterThan(DAY_WIDTH.month)
+    expect(DAY_WIDTH.month).toBeGreaterThan(DAY_WIDTH.quarter)
+  })
+
+  it('builds clipped month ticks', () => {
+    const ticks = buildMonthTicks('2026-11-15', '2027-02-10', 10)
+    expect(ticks.map((tick) => tick.key)).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+    expect(ticks[0].left).toBe(0)
+    expect(ticks[0].width).toBe(16 * 10)
+    expect(ticks[3].width).toBe(10 * 10)
+    const covered = ticks.reduce((sum, tick) => sum + tick.width, 0)
+    expect(covered).toBe(totalDaysBetween('2026-11-15', '2027-02-10') * 10)
+  })
+
+  it('builds quarter ticks aligned to calendar quarters', () => {
+    const ticks = buildQuarterTicks('2026-11-15', '2027-05-10', 10)
+    expect(ticks.map((tick) => tick.key)).toEqual(['2026-Q4', '2027-Q1', '2027-Q2'])
+    expect(ticks[0].label).toBe('Q4')
+    expect(ticks[0].width).toBe(47 * 10)
+    expect(ticks[1].width).toBe(90 * 10)
+    expect(ticks[2].width).toBe(40 * 10)
+  })
+
+  it('marks today on the matching tick only', () => {
+    const ticks = buildQuarterTicks('2026-01-01', '2026-12-31', 2, '2026-11-29')
+    expect(ticks.filter((tick) => tick.isToday).map((tick) => tick.key)).toEqual(['2026-Q4'])
+    const months = buildMonthTicks('2026-01-01', '2026-12-31', 4, '2026-11-29')
+    expect(months.filter((tick) => tick.isToday).map((tick) => tick.key)).toEqual(['2026-11'])
+  })
+
+  it('groups the top header by month or year', () => {
+    expect(buildTopGroups('2026-11-15', '2027-02-10', 10, 'month').map((g) => g.key))
+      .toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+    const years = buildYearGroups('2026-11-15', '2027-02-10', 10)
+    expect(years.map((group) => group.key)).toEqual(['2026', '2027'])
+    expect(years[0].width).toBe(47 * 10)
+    expect(years[1].width).toBe(41 * 10)
+  })
+
+  it('picks a zoom level from the project span', () => {
+    expect(zoomForSpan(10)).toBe('day')
+    expect(zoomForSpan(38)).toBe('day')
+    expect(zoomForSpan(39)).toBe('week')
+    expect(zoomForSpan(107)).toBe('week')
+    expect(zoomForSpan(108)).toBe('month')
+    expect(zoomForSpan(350)).toBe('month')
+    expect(zoomForSpan(351)).toBe('quarter')
+  })
+
+  it('only uses uniform grid steps for day and week scales', () => {
+    expect(gridStepFor('day', 36)).toBe(36)
+    expect(gridStepFor('week', 13)).toBe(91)
+    expect(gridStepFor('month', 4)).toBeNull()
+    expect(gridStepFor('quarter', 2)).toBeNull()
   })
 })

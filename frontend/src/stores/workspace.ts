@@ -15,7 +15,7 @@ import type {
   TimelineResponse,
   TimelineRow
 } from '@/types'
-import type { ZoomLevel } from '@/components/timeline/timelineMath'
+import { zoomForSpan, type ZoomLevel } from '@/components/timeline/timelineMath'
 import {
   addDays,
   addMonths,
@@ -30,6 +30,21 @@ export type DrawerKind = 'project' | 'milestone' | null
 
 /** 项目列表每页条数，与后端 size 上限 200 对齐。 */
 const PROJECT_PAGE_SIZE = 200
+
+const ZOOM_LEVELS: ZoomLevel[] = ['day', 'week', 'month', 'quarter']
+const NODE_CARDS_KEY = 'pms.board.nodeCards'
+
+function parseZoom(value: string): ZoomLevel {
+  return ZOOM_LEVELS.includes(value as ZoomLevel) ? (value as ZoomLevel) : 'day'
+}
+
+function readNodeCardsVisible(): boolean {
+  try {
+    return localStorage.getItem(NODE_CARDS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 export interface WorkspaceFilters {
   keyword: string
@@ -64,7 +79,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const filters = reactive<WorkspaceFilters>(emptyFilters())
   const viewFrom = ref(startOfMonth(todayString()))
   const viewTo = ref(endOfMonth(todayString()))
-  const zoom = ref<ZoomLevel>('month')
+  const zoom = ref<ZoomLevel>('day')
 
   const selectedProjectId = ref<number | null>(null)
   const selectedMilestoneId = ref<number | null>(null)
@@ -84,9 +99,17 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const milestoneDetail = ref<MilestoneDetail | null>(null)
   const detailLoading = ref(false)
 
-  const projectMilestones = ref<MilestoneSummary[]>([])
-  const projectMilestonesLoading = ref(false)
+  /** 按项目缓存节点列表：展开的每一行都能独立取数，切换选中不丢数据。 */
+  const milestonesCache = reactive<Record<number, MilestoneSummary[]>>({})
+  const milestonesLoading = reactive<Record<number, boolean>>({})
+  const expandedProjects = ref<number[]>([])
+  const nodeCardsVisible = ref(readNodeCardsVisible())
   const importanceThreshold = ref(1)
+
+  const projectMilestones = computed<MilestoneSummary[]>(() =>
+    selectedProjectId.value == null ? [] : milestonesCache[selectedProjectId.value] ?? [])
+  const projectMilestonesLoading = computed(() =>
+    selectedProjectId.value != null && !!milestonesLoading[selectedProjectId.value])
 
   const projectDialogOpen = ref(false)
   const editingProject = ref<ProjectDetail | null>(null)
@@ -203,13 +226,39 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   async function loadProjectMilestones(projectId: number) {
-    projectMilestonesLoading.value = true
+    milestonesLoading[projectId] = true
     try {
-      projectMilestones.value = await milestoneApi.list(projectId)
+      milestonesCache[projectId] = await milestoneApi.list(projectId)
     } catch {
-      projectMilestones.value = []
+      milestonesCache[projectId] = []
     } finally {
-      projectMilestonesLoading.value = false
+      milestonesLoading[projectId] = false
+    }
+  }
+
+  /** 展开时按需取数；已有缓存（含空列表）则不重复请求。 */
+  function ensureProjectMilestones(projectId: number) {
+    if (milestonesCache[projectId] || milestonesLoading[projectId]) {
+      return
+    }
+    void loadProjectMilestones(projectId)
+  }
+
+  function toggleProject(projectId: number) {
+    if (expandedProjects.value.includes(projectId)) {
+      expandedProjects.value = expandedProjects.value.filter((id) => id !== projectId)
+      return
+    }
+    expandedProjects.value = [...expandedProjects.value, projectId]
+    ensureProjectMilestones(projectId)
+  }
+
+  function toggleNodeCards() {
+    nodeCardsVisible.value = !nodeCardsVisible.value
+    try {
+      localStorage.setItem(NODE_CARDS_KEY, nodeCardsVisible.value ? '1' : '0')
+    } catch {
+      // 隐私模式下忽略
     }
   }
 
@@ -217,7 +266,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     selectedProjectId.value = projectId
     selectedMilestoneId.value = null
     importanceThreshold.value = 1
-    projectMilestones.value = []
     if (projectId != null) {
       await loadProjectMilestones(projectId)
     }
@@ -328,10 +376,20 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
     const center = centerDateOf(viewFrom.value, viewTo.value)
     zoom.value = next
-    if (next === 'quarter') {
-      setViewRange(startOfMonth(addMonths(center, -1)), endOfMonth(addMonths(center, 1)))
-    } else {
-      setViewRange(startOfMonth(center), endOfMonth(center))
+    // 每档保持相近的列数密度，切换后视野跨度自动跟随。
+    switch (next) {
+      case 'day':
+        setViewRange(addDays(center, -7), addDays(center, 7))
+        break
+      case 'week':
+        setViewRange(addDays(center, -45), addDays(center, 45))
+        break
+      case 'month':
+        setViewRange(startOfMonth(addMonths(center, -6)), endOfMonth(addMonths(center, 6)))
+        break
+      case 'quarter':
+        setViewRange(startOfMonth(addMonths(center, -12)), endOfMonth(addMonths(center, 12)))
+        break
     }
   }
 
@@ -343,11 +401,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       const from = addDays(project.startDate, -7)
       const to = addDays(project.plannedEndDate, 7)
       const days = parseDate(to).diff(parseDate(from), 'day')
-      zoom.value = days > 120 ? 'quarter' : 'month'
+      zoom.value = zoomForSpan(days)
       setViewRange(from, to)
       return
     }
-    zoom.value = 'month'
+    zoom.value = 'day'
     setViewRange(startOfMonth(todayString()), endOfMonth(todayString()))
   }
 
@@ -386,7 +444,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     const vt = queryString(query.vt)
     viewFrom.value = validDate(vf) ? vf : startOfMonth(todayString())
     viewTo.value = validDate(vt) ? vt : endOfMonth(todayString())
-    zoom.value = queryString(query.zoom) === 'quarter' ? 'quarter' : 'month'
+    zoom.value = parseZoom(queryString(query.zoom))
     selectedProjectId.value = queryNumber(query.project)
     selectedMilestoneId.value = queryNumber(query.milestone)
     drawer.value = selectedMilestoneId.value ? 'milestone' : null
@@ -402,7 +460,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (filters.status) query.status = filters.status
     if (filters.filterFrom) query.from = filters.filterFrom
     if (filters.filterTo) query.to = filters.filterTo
-    if (zoom.value === 'quarter') query.zoom = 'quarter'
+    if (zoom.value !== 'day') query.zoom = zoom.value
     if (selectedProjectId.value != null) query.project = String(selectedProjectId.value)
     if (selectedMilestoneId.value != null) query.milestone = String(selectedMilestoneId.value)
     return query
@@ -429,6 +487,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     detailLoading,
     projectMilestones,
     projectMilestonesLoading,
+    milestonesCache,
+    milestonesLoading,
+    expandedProjects,
+    nodeCardsVisible,
     importanceThreshold,
     projectDialogOpen,
     editingProject,
@@ -445,6 +507,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     loadTimeline,
     loadAll,
     loadProjectMilestones,
+    ensureProjectMilestones,
+    toggleProject,
+    toggleNodeCards,
     loadProjectDetail,
     loadMilestoneDetail,
     selectProject,

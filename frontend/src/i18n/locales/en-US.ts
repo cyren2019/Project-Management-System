@@ -68,6 +68,7 @@ const enUS: MessageSchema = {
     searchPlaceholder: 'Search projects (any field)',
     filterType: 'Project type',
     filterStatus: 'Project status',
+    filterPeriod: 'Project period',
     filterStart: 'From',
     filterEnd: 'To',
     rangeSeparator: 'to',

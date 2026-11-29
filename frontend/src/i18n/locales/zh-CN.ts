@@ -69,6 +69,7 @@ const zhCN = {
     searchPlaceholder: '搜索项目（任意字段值）',
     filterType: '项目类型',
     filterStatus: '项目状态',
+    filterPeriod: '项目周期',
     filterStart: '筛选开始',
     filterEnd: '筛选结束',
     rangeSeparator: '至',

@@ -21,21 +21,6 @@
           {{ t('project.newProject') }}
         </el-button>
 
-        <el-dropdown v-if="auth.isSysAdmin" trigger="click" @command="onAdminCommand">
-          <el-button text>
-            {{ t('nav.admin') }}
-            <el-icon class="el-icon--right"><ArrowDown /></el-icon>
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="users">{{ t('nav.users') }}</el-dropdown-item>
-              <el-dropdown-item command="dictionaries">{{ t('nav.dictionaries') }}</el-dropdown-item>
-              <el-dropdown-item command="templates">{{ t('nav.templates') }}</el-dropdown-item>
-              <el-dropdown-item command="settings">{{ t('nav.settings') }}</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-
         <a
           class="header-icon"
           :href="repoUrl"
@@ -143,6 +128,16 @@
               <el-dropdown-item disabled>
                 {{ roleLabel }}
               </el-dropdown-item>
+              <template v-if="auth.isSysAdmin">
+                <li class="pms-menu-group">{{ t('nav.admin') }}</li>
+                <el-dropdown-item
+                  v-for="item in ADMIN_MENU"
+                  :key="item.command"
+                  :command="`admin:${item.command}`"
+                >
+                  {{ t(item.labelKey) }}
+                </el-dropdown-item>
+              </template>
               <el-dropdown-item divided command="password">{{ t('auth.changePassword') }}</el-dropdown-item>
               <el-dropdown-item command="logout">{{ t('auth.logout') }}</el-dropdown-item>
             </el-dropdown-menu>
@@ -184,6 +179,7 @@
             :value="item.value"
           />
         </el-select>
+        <span class="filter-label">{{ t('workspace.filterPeriod') }}</span>
         <el-date-picker
           v-model="dateRange"
           class="filter-dates"
@@ -194,7 +190,12 @@
           :end-placeholder="t('workspace.filterEnd')"
           :clearable="true"
         />
-        <el-button text :disabled="!hasFilters" @click="workspace.resetFilters()">
+        <el-button
+          text
+          class="filter-clear"
+          :disabled="!hasFilters"
+          @click="workspace.resetFilters()"
+        >
           {{ t('workspace.clearFilters') }}
         </el-button>
       </div>
@@ -228,6 +229,14 @@ import { isNewer } from '@/utils/version'
 import { GLOBAL_ROLE_LABELS, PROJECT_STATUS_OPTIONS } from '@/constants'
 
 const REPO_URL = 'https://github.com/cyren2019/Project-Management-System'
+
+/** 后台管理入口挂在系统管理员的下拉菜单里，避免顶栏再多一个下拉。 */
+const ADMIN_MENU = [
+  { command: 'users', labelKey: 'nav.users' },
+  { command: 'dictionaries', labelKey: 'nav.dictionaries' },
+  { command: 'templates', labelKey: 'nav.templates' },
+  { command: 'settings', labelKey: 'nav.settings' }
+] as const
 
 const { t, locale } = useI18n()
 
@@ -267,10 +276,6 @@ const avatarText = computed(() => (auth.user?.displayName ?? '?').slice(0, 1))
 const roleLabel = computed(() =>
   auth.user ? GLOBAL_ROLE_LABELS[auth.user.globalRole] : '')
 
-function onAdminCommand(command: string) {
-  void router.push(`/admin/${command}`)
-}
-
 function onThemeCommand(command: string) {
   if (command === 'light' || command === 'dark') {
     theme.setMode(command)
@@ -301,6 +306,10 @@ async function checkUpdate() {
 }
 
 async function onUserCommand(command: string) {
+  if (command.startsWith('admin:')) {
+    void router.push(`/admin/${command.slice('admin:'.length)}`)
+    return
+  }
   if (command === 'password') {
     void router.push('/change-password')
     return
@@ -349,8 +358,8 @@ onBeforeUnmount(() => {
   height: 56px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0 20px;
+  gap: 12px;
+  padding: 0 16px;
 }
 
 .brand {
@@ -387,7 +396,7 @@ onBeforeUnmount(() => {
 .nav-item.router-link-exact-active {
   background: var(--pms-primary-soft);
   color: var(--pms-primary-strong);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .header-spacer {
@@ -469,20 +478,35 @@ onBeforeUnmount(() => {
 .header-filters {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 20px 10px;
+  gap: 8px;
+  padding: 0 16px 8px;
 }
 
 .filter-search {
-  width: 320px;
+  width: 280px;
+  flex: 0 0 280px;
 }
 
 .filter-select {
-  width: 150px;
+  width: 132px;
+  flex: 0 0 132px;
 }
 
-.filter-dates {
-  width: 260px;
+.filter-label {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--pms-muted);
+  white-space: nowrap;
+}
+
+/* 日期选择器根节点拿不到 scoped 属性，且自带 el-input__wrapper 的 flex-grow。 */
+.header-filters :deep(.filter-dates) {
+  width: 240px;
+  flex: 0 0 240px;
+}
+
+.filter-clear {
+  margin-left: 4px;
 }
 
 .app-main {
@@ -512,11 +536,17 @@ onBeforeUnmount(() => {
 
   .header-filters {
     flex-wrap: wrap;
-    padding: 0 12px 10px;
+    padding: 0 12px 8px;
   }
 
   .filter-search {
-    width: 240px;
+    width: 220px;
+    flex: 0 0 220px;
+  }
+
+  .header-filters :deep(.filter-dates) {
+    width: 220px;
+    flex: 0 0 220px;
   }
 }
 </style>

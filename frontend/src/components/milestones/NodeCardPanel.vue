@@ -1,57 +1,53 @@
 <template>
-  <div class="node-panel" v-loading="loading">
-    <div class="np-head">
-      <div class="np-title">
-        节点卡片
-        <span class="np-project">{{ projectName }}</span>
-      </div>
-      <div class="np-filter">
-        <span class="np-label">重要性 >= {{ threshold }}</span>
-        <el-slider
-          :model-value="threshold"
-          :min="1"
-          :max="5"
-          :step="1"
-          :show-tooltip="false"
-          class="np-slider"
-          @update:model-value="onThreshold"
-        />
-        <span class="np-count">显示 {{ shown }} / 共 {{ total }} 个节点</span>
-      </div>
-    </div>
+  <div class="node-panel" :class="{ collapsed }" v-loading="loading">
+    <button
+      type="button"
+      class="np-head"
+      :aria-expanded="!collapsed"
+      @click="$emit('toggle')"
+    >
+      <el-icon class="np-caret" :class="{ collapsed }"><ArrowDown /></el-icon>
+      <span class="np-title">节点卡片</span>
+      <span class="np-project">{{ projectName }}</span>
+      <span class="np-count">显示 {{ shown }} / 共 {{ total }} 个节点</span>
+      <span class="np-hint">{{ collapsed ? '展开' : '收起' }}</span>
+    </button>
 
-    <div v-if="milestones.length" class="np-cards">
-      <div
-        v-for="milestone in milestones"
-        :key="milestone.id"
-        class="node-card"
-        :class="{ overdue: milestone.overdue, done: milestone.status === 'DONE' }"
-        :style="{ borderTopColor: milestone.type.color || 'var(--pms-muted)' }"
-        @click="$emit('select', milestone.id)"
-      >
-        <div class="card-head">
-          <span class="card-name" :title="milestone.name">{{ milestone.name }}</span>
-          <el-tag size="small" :type="MILESTONE_STATUS_TAG[milestone.status]" effect="plain">
-            {{ MILESTONE_STATUS_LABELS[milestone.status] }}
-          </el-tag>
-        </div>
-        <div class="card-meta">
-          <span>{{ milestone.type.label }}</span>
-          <span>{{ milestone.plannedDate }}</span>
-          <span v-if="milestone.overdue" class="overdue">逾期</span>
-        </div>
-        <div class="card-owner">
-          {{ milestone.owner?.displayName || '未指定负责人' }}
-          <span class="importance">重要性 {{ milestone.importance }}</span>
+    <div v-show="!collapsed" class="np-body">
+      <div v-if="milestones.length" class="np-cards">
+        <div
+          v-for="milestone in milestones"
+          :key="milestone.id"
+          class="node-card"
+          :class="{ overdue: milestone.overdue, done: milestone.status === 'DONE' }"
+          :style="{ borderTopColor: milestone.type.color || 'var(--pms-muted)' }"
+          @click="$emit('select', milestone.id)"
+        >
+          <div class="card-head">
+            <span class="card-name" :title="milestone.name">{{ milestone.name }}</span>
+            <el-tag size="small" :type="MILESTONE_STATUS_TAG[milestone.status]" effect="plain">
+              {{ MILESTONE_STATUS_LABELS[milestone.status] }}
+            </el-tag>
+          </div>
+          <div class="card-meta">
+            <span>{{ milestone.type.label }}</span>
+            <span>{{ milestone.plannedDate }}</span>
+            <span v-if="milestone.overdue" class="overdue-text">逾期</span>
+          </div>
+          <div class="card-owner">
+            {{ milestone.owner?.displayName || '未指定负责人' }}
+            <span class="importance">重要性 {{ milestone.importance }}</span>
+          </div>
         </div>
       </div>
-    </div>
 
-    <el-empty v-else description="当前重要性阈值下没有节点" :image-size="42" />
+      <el-empty v-else description="当前重要性阈值下没有节点" :image-size="42" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ArrowDown } from '@element-plus/icons-vue'
 import type { MilestoneSummary } from '@/types'
 import { MILESTONE_STATUS_LABELS, MILESTONE_STATUS_TAG } from '@/constants'
 
@@ -60,79 +56,74 @@ defineProps<{
   milestones: MilestoneSummary[]
   total: number
   shown: number
-  threshold: number
   loading: boolean
+  collapsed: boolean
 }>()
 
-const emit = defineEmits<{
-  (e: 'update:threshold', value: number): void
+defineEmits<{
+  (e: 'toggle'): void
   (e: 'select', id: number): void
 }>()
-
-function onThreshold(value: number | number[]) {
-  const next = Array.isArray(value) ? value[0] : value
-  emit('update:threshold', next)
-}
 </script>
 
 <style scoped lang="scss">
 .node-panel {
-  position: absolute;
-  left: 300px;
-  right: 0;
-  bottom: 0;
-  height: 148px;
-  background: var(--pms-surface);
-  border-top: 1px solid var(--pms-border);
-  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
-  z-index: 15;
+  flex: 0 0 auto;
+  height: 34px;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  background: var(--pms-surface);
+  border-top: 1px solid var(--pms-border);
+  transition: height 0.18s ease;
+}
+
+.node-panel:not(.collapsed) {
+  height: 152px;
 }
 
 .np-head {
-  height: 44px;
-  flex: 0 0 44px;
+  flex: 0 0 34px;
+  height: 34px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--pms-line-soft);
+  gap: 10px;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  color: var(--pms-text-secondary);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.np-head:hover {
+  background: var(--pms-fill-soft);
+}
+
+.np-caret {
+  color: var(--pms-muted);
+  transition: transform 0.15s ease;
+}
+
+.np-caret.collapsed {
+  transform: rotate(-90deg);
 }
 
 .np-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--pms-text-strong);
   white-space: nowrap;
 }
 
 .np-project {
-  margin-left: 8px;
-  font-weight: 400;
+  font-size: 12px;
   color: var(--pms-muted);
-  max-width: 260px;
-  display: inline-block;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: bottom;
-}
-
-.np-filter {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.np-label {
-  font-size: 12px;
-  color: var(--pms-text-secondary);
   white-space: nowrap;
-}
-
-.np-slider {
-  width: 150px;
 }
 
 .np-count {
@@ -141,34 +132,47 @@ function onThreshold(value: number | number[]) {
   white-space: nowrap;
 }
 
+.np-hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--pms-muted-light);
+  white-space: nowrap;
+}
+
+.np-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .np-cards {
   flex: 1;
   min-height: 0;
   display: flex;
   gap: 10px;
   overflow-x: auto;
-  padding: 10px 16px;
+  padding: 10px 14px;
 }
 
 .node-card {
-  flex: 0 0 220px;
+  flex: 0 0 208px;
   border: 1px solid var(--pms-border);
   border-top: 3px solid var(--pms-muted);
   border-radius: 8px;
   padding: 8px 10px;
   background: var(--pms-surface);
   cursor: pointer;
-  transition: box-shadow 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .node-card:hover {
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
-  transform: translateY(-1px);
+  border-color: var(--pms-primary);
+  background: var(--pms-fill-soft);
 }
 
 .node-card.overdue {
   border-color: var(--pms-danger-soft-border);
-  background: var(--pms-surface)7f7;
 }
 
 .node-card.done {
@@ -199,7 +203,7 @@ function onThreshold(value: number | number[]) {
   color: var(--pms-muted);
 }
 
-.overdue {
+.overdue-text {
   color: var(--pms-danger);
   font-weight: 600;
 }

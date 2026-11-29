@@ -29,6 +29,14 @@
   --pms-shadow: rgba(15, 23, 42, 0.04);
   --pms-overlay: rgba(15, 23, 42, 0.45);
 
+  /* 布局与圆角 */
+  --pms-header-h: 56px;
+  --pms-control-h: 32px;
+  --pms-radius-sm: 4px;
+  --pms-radius-md: 6px;
+  --pms-radius-lg: 8px;
+  --pms-hover: #f8f9fc;
+
   /* 默认主题：靛青 */
   --pms-primary: #6366f1;
   --pms-primary-strong: #4338ca;
@@ -77,6 +85,7 @@
   --pms-on-primary: #ffffff;
   --pms-shadow: rgba(0, 0, 0, 0.4);
   --pms-overlay: rgba(0, 0, 0, 0.6);
+  --pms-hover: #1d242e;
 }
 
 /* 深色模式下的三套主色：提高亮度以在深底上保持对比 */
@@ -152,6 +161,11 @@ a {
 
 .el-tag {
   font-weight: 500;
+  border-radius: var(--pms-radius-sm);
+}
+
+.el-button {
+  border-radius: var(--pms-radius-md);
 }
 
 .el-button--primary {
@@ -165,6 +179,17 @@ a {
 
 .el-progress-bar__outer {
   background-color: var(--pms-primary-soft);
+}
+
+/* 用户菜单里的分组标题（「后台管理」）：下拉弹层挂到 body，只能用全局样式 */
+.pms-menu-group {
+  margin: 4px 0 2px;
+  padding: 6px 16px 2px;
+  border-top: 1px solid var(--pms-border);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pms-muted);
+  list-style: none;
 }
 
 /* 主题下拉里的色块：Element Plus 弹层挂到 body，只能用全局样式 */
