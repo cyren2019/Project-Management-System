@@ -168,6 +168,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       status: filters.status || undefined,
       filterFrom: filters.filterFrom || undefined,
       filterTo: filters.filterTo || undefined,
+      includeArchived: filters.status === 'ARCHIVED',
       page,
       size: PROJECT_PAGE_SIZE
     }

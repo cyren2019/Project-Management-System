@@ -9,6 +9,7 @@ import java.util.Map;
 
 public record ProjectDetailDto(
         Long id,
+        String code,
         String name,
         String description,
         DictRef type,

@@ -24,7 +24,7 @@
       <el-table-column label="发布时间" width="160">
         <template #default="{ row }">{{ formatDateTime(row.publishedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" width="340" fixed="right">
         <template #default="{ row }">
           <el-button
             text
@@ -45,6 +45,7 @@
           >
             发布
           </el-button>
+          <el-button text size="small" type="danger" @click="deleteTemplate(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -389,6 +390,29 @@ async function publishTemplate(template: Template) {
   try {
     await templateApi.publish(template.id)
     ElMessage.success('模板已发布')
+    await load()
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+async function deleteTemplate(template: Template) {
+  try {
+    await ElMessageBox.confirm(
+      `删除后不可恢复；已被项目使用的模板无法删除。确认删除「${template.name} v${template.version}」？`,
+      '删除模板',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  try {
+    await templateApi.remove(template.id)
+    if (editorTemplate.value?.id === template.id) {
+      editorOpen.value = false
+      editorTemplate.value = null
+    }
+    ElMessage.success('模板已删除')
     await load()
   } catch (error) {
     ElMessage.error(errorMessage(error))

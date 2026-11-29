@@ -19,6 +19,10 @@ public interface MilestoneMapper extends BaseMapper<Milestone> {
             """)
     MilestoneStats statsForProject(@Param("projectId") Long projectId);
 
+    /** 字典项删除前检查：使用该类型编码的节点数（含软删除，避免回收站数据失去类型）。 */
+    @Select("SELECT COUNT(*) FROM milestones WHERE type_code = #{typeCode}")
+    long countByTypeCode(@Param("typeCode") String typeCode);
+
     @Select("""
             SELECT m.* FROM milestones m
             JOIN projects p ON p.id = m.project_id

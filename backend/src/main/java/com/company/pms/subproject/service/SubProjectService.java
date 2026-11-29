@@ -3,6 +3,8 @@ package com.company.pms.subproject.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
+import com.company.pms.common.enums.ProjectStatus;
+import com.company.pms.project.domain.Project;
 import com.company.pms.security.ProjectAccessService;
 import com.company.pms.security.SecurityUtils;
 import com.company.pms.subproject.domain.SubProject;
@@ -38,7 +40,7 @@ public class SubProjectService {
 
     @Transactional
     public SubProjectDto create(Long projectId, CreateSubProjectRequest request) {
-        accessService.requireManageable(projectId);
+        requireNotArchived(accessService.requireManageable(projectId));
         validateDates(request.startDate(), request.endDate());
 
         SubProject subProject = new SubProject();
@@ -57,7 +59,7 @@ public class SubProjectService {
     @Transactional
     public SubProjectDto update(Long id, UpdateSubProjectRequest request) {
         SubProject subProject = require(id);
-        accessService.requireManageable(subProject.getProjectId());
+        requireNotArchived(accessService.requireManageable(subProject.getProjectId()));
         validateDates(request.startDate(), request.endDate());
 
         Map<String, Object> before = snapshot(subProject);
@@ -76,7 +78,7 @@ public class SubProjectService {
     @Transactional
     public void delete(Long id) {
         SubProject subProject = require(id);
-        accessService.requireManageable(subProject.getProjectId());
+        requireNotArchived(accessService.requireManageable(subProject.getProjectId()));
         Map<String, Object> before = snapshot(subProject);
         subProjectMapper.deleteById(id);
         auditService.record("SUBPROJECT_DELETED", AuditService.SUBPROJECT, id, before, null);
@@ -88,6 +90,12 @@ public class SubProjectService {
             throw BizException.notFound("子项目不存在");
         }
         return subProject;
+    }
+
+    private void requireNotArchived(Project project) {
+        if (ProjectStatus.ARCHIVED.name().equals(project.getStatus())) {
+            throw BizException.badRequest("归档项目不可修改");
+        }
     }
 
     private void validateDates(LocalDate startDate, LocalDate endDate) {

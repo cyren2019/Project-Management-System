@@ -59,7 +59,7 @@ class ProjectActivityIntegrationTest extends IntegrationTestBase {
     private ProjectDetailDto createProject(User owner, ProjectVisibility visibility) {
         loginAs(owner);
         return projectService.create(new CreateProjectRequest(
-                "动态集成测试", null, "AI", visibility, owner.getId(),
+                uniqueProjectName("动态集成测试"), null, "AI", visibility, owner.getId(),
                 LocalDate.now(), LocalDate.now().plusDays(30), null, null, null, null));
     }
 

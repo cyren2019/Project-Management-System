@@ -31,7 +31,7 @@ class SubProjectIntegrationTest extends IntegrationTestBase {
     private ProjectDetailDto createProject(User owner, ProjectVisibility visibility) {
         loginAs(owner);
         return projectService.create(new CreateProjectRequest(
-                "子项目集成测试", null, "AI", visibility, owner.getId(),
+                uniqueProjectName("子项目集成测试"), null, "AI", visibility, owner.getId(),
                 LocalDate.now(), LocalDate.now().plusDays(60), null, null, null, null));
     }
 

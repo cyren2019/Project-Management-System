@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ActivityDescriber {
 
-    /** 项目属性 / 看板展示的动作集合：负责人变更、权限变更、转让申请。 */
+    /** 项目属性 / 看板展示的动作集合：负责人变更、权限变更、转让与归档/恢复。 */
     public static final List<String> ACTIONS = List.of(
             "PROJECT_OWNER_CHANGED",
             "MEMBER_ADDED",
@@ -25,7 +25,9 @@ public class ActivityDescriber {
             "PROJECT_TRANSFER_REQUESTED",
             "PROJECT_TRANSFER_ACCEPTED",
             "PROJECT_TRANSFER_REJECTED",
-            "PROJECT_TRANSFER_CANCELED");
+            "PROJECT_TRANSFER_CANCELED",
+            "PROJECT_ARCHIVED",
+            "PROJECT_RESTORED");
 
     private static final Map<String, String> ROLE_LABELS = Map.of(
             "OWNER", "负责人",
@@ -53,6 +55,8 @@ public class ActivityDescriber {
             case "PROJECT_TRANSFER_ACCEPTED" -> "接受项目转让申请";
             case "PROJECT_TRANSFER_REJECTED" -> "拒绝项目转让申请";
             case "PROJECT_TRANSFER_CANCELED" -> "撤回项目转让申请";
+            case "PROJECT_ARCHIVED" -> "归档了项目";
+            case "PROJECT_RESTORED" -> "恢复了项目";
             case "USER_CREATED" -> "创建用户 " + text(after, "displayName")
                     + globalRoleSuffix(value(after, "globalRole"));
             case "USER_UPDATED" -> "更新用户 " + text(after, "displayName")
@@ -62,6 +66,8 @@ public class ActivityDescriber {
             case "DICTIONARY_CREATED" -> "新增字典项 " + text(after, "label")
                     + "（" + text(after, "code") + "）";
             case "DICTIONARY_UPDATED" -> "更新字典项 " + text(after, "label");
+            case "DICTIONARY_DELETED" -> "删除字典项 " + text(before, "label")
+                    + "（" + text(before, "code") + "）";
             case "TEMPLATE_CREATED" -> "新增模板 " + text(after, "name")
                     + " v" + text(after, "version");
             case "TEMPLATE_UPDATED" -> "更新模板 " + text(after, "name")
@@ -70,6 +76,8 @@ public class ActivityDescriber {
                     + " v" + text(after, "version");
             case "TEMPLATE_PUBLISHED" -> "发布模板 " + text(after, "name")
                     + " v" + text(after, "version");
+            case "TEMPLATE_DELETED" -> "删除模板 " + text(before, "name")
+                    + " v" + text(before, "version");
             case "SETTING_UPDATED" -> "更新系统参数："
                     + display(value(after, "keys"));
             case "UNHANDLED_EXCEPTION" -> "未处理异常 " + text(after, "exception")

@@ -15,6 +15,7 @@ import com.company.pms.template.dto.TemplateFieldDto;
 import com.company.pms.template.dto.TemplateFieldRequest;
 import com.company.pms.template.dto.TemplateRequest;
 import com.company.pms.template.dto.TemplateSummaryDto;
+import com.company.pms.project.mapper.ProjectMapper;
 import com.company.pms.template.mapper.TemplateFieldMapper;
 import com.company.pms.template.mapper.TemplateMapper;
 import com.company.pms.user.domain.User;
@@ -41,6 +42,7 @@ public class TemplateService {
 
     private final TemplateMapper templateMapper;
     private final TemplateFieldMapper templateFieldMapper;
+    private final ProjectMapper projectMapper;
     private final UserMapper userMapper;
     private final AuditService auditService;
 
@@ -173,6 +175,24 @@ public class TemplateService {
                 AuditService.TEMPLATE, id, null,
                 Map.of("name", template.getName(), "version", template.getVersion()));
         return toDto(templateMapper.selectById(id));
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Template template = requireById(id);
+        long used = projectMapper.countByTemplateId(id);
+        if (used > 0) {
+            throw BizException.conflict(ErrorCodes.CONFLICT,
+                    "该模板已被 " + used + " 个项目使用，无法删除");
+        }
+        // 克隆版本只保留来源关系用于追溯；删除源模板时断开引用即可，不阻止删除。
+        templateMapper.clearSourceReferences(id);
+        templateFieldMapper.delete(new LambdaQueryWrapper<TemplateField>()
+                .eq(TemplateField::getTemplateId, id));
+        templateMapper.deleteById(id);
+        auditService.record(LogCategory.SYSTEM.name(), "TEMPLATE_DELETED",
+                AuditService.TEMPLATE, id,
+                Map.of("name", template.getName(), "version", template.getVersion()), null);
     }
 
     public Map<String, Object> validateAndNormalize(Long templateId, Map<String, Object> rawValues) {

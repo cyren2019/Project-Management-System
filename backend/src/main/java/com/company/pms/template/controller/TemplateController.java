@@ -8,6 +8,7 @@ import com.company.pms.template.service.TemplateService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,5 +55,10 @@ public class TemplateController {
     @PostMapping("/api/admin/templates/{id}/publish")
     public TemplateDto publish(@PathVariable Long id) {
         return templateService.publish(id);
+    }
+
+    @DeleteMapping("/api/admin/templates/{id}")
+    public void delete(@PathVariable Long id) {
+        templateService.delete(id);
     }
 }

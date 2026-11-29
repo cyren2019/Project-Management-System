@@ -162,7 +162,10 @@
                 <span class="project-name" :title="layout.row.project.name">
                   {{ layout.row.project.name }}
                 </span>
-                <span v-if="!layout.row.timeline" class="chip chip-muted">视野外</span>
+                <span
+                  v-if="!layout.row.timeline && layout.row.project.status !== 'ARCHIVED'"
+                  class="chip chip-muted"
+                >视野外</span>
                 <button
                   v-if="layout.row.timeline?.project.canManage"
                   type="button"

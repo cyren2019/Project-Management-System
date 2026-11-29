@@ -86,6 +86,11 @@ public abstract class IntegrationTestBase {
         return user;
     }
 
+    /** 项目名称在活动项目中唯一，测试之间不能复用同一个名称。 */
+    protected String uniqueProjectName(String prefix) {
+        return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
     protected void loginAs(User user) {
         AppUserPrincipal principal = new AppUserPrincipal(user.getId(), user.getUsername(),
                 user.getPasswordHash(), user.getDisplayName(), user.getGlobalRole(), false, true);

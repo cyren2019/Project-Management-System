@@ -32,8 +32,14 @@
 | PUT | `/projects/{id}` | OWNER/MANAGER/全局管理员；乐观锁 `version` |
 | PATCH | `/projects/{id}/status` | OWNER/MANAGER；归档需 OWNER |
 | POST | `/projects/{id}/archive` | OWNER/全局管理员 |
+| POST | `/projects/{id}/restore` | OWNER/全局管理员；回到归档前状态 |
 
 筛选参数：`keyword`（search_text ILIKE）、`type`、`status`、`filterFrom`、`filterTo`、`page`、`size`（默认 50，上限 200）、`includeArchived`。
+
+- 项目响应包含 `code`（格式 `PMS-YYYY-NNNNNN`，创建后不可修改）；列表项额外包含 `version` 与 `canArchive`。
+- 活动项目名称唯一（忽略首尾空白与大小写），新建或改名冲突返回 `409 DUPLICATE`；已归档项目不占用名称。
+- 要查看归档项目需传 `status=ARCHIVED&includeArchived=true`。
+- 归档时记录归档前状态，`restore` 回到该状态；恢复时若已有活动项目重名，返回 `409 DUPLICATE`，需先重命名归档项目。
 
 成员：
 
@@ -162,8 +168,13 @@ V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER
 ## 后台（仅 SYS_ADMIN）
 
 - `/admin/users`：GET 列表、POST 创建、PATCH 编辑、POST `{id}/reset-password`
-- `/admin/dictionaries`：GET、POST、PUT `{id}`
-- `/admin/templates`：GET 列表、GET `{id}`、POST、PUT `{id}`、POST `{id}/clone`、POST `{id}/publish`
+- `/admin/dictionaries`：GET、POST、PUT `{id}`、DELETE `{id}`
+- `/admin/templates`：GET 列表、GET `{id}`、POST、PUT `{id}`、DELETE `{id}`、POST `{id}/clone`、POST `{id}/publish`
 - `/admin/settings`：GET、PUT `{ allow_user_create_project, reminder_days }`
 
 已发布模板不可修改，需克隆新版本；项目只能引用已发布模板。
+
+删除限制：
+
+- 字典项被项目/节点引用时返回 `409 CONFLICT`，提示先停用。
+- 模板被项目引用时返回 `409 CONFLICT`；删除源模板会清空克隆版本的 `source_template_id`，克隆版本保留。

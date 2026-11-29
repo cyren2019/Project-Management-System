@@ -133,6 +133,8 @@ export interface ProjectFolder {
 
 export interface ProjectListItem {
   id: number
+  /** 面向用户的全局唯一编号，如 PMS-2026-000123。 */
+  code: string
   name: string
   description?: string | null
   type: DictRef
@@ -150,11 +152,16 @@ export interface ProjectListItem {
   overdue: boolean
   folder?: ProjectFolder | null
   tags: string[]
+  version: number
+  /** 当前用户是否可归档/恢复该项目（OWNER 或全局管理员）。 */
+  canArchive: boolean
   createdAt?: string | null
 }
 
 export interface ProjectDetail {
   id: number
+  /** 面向用户的全局唯一编号，如 PMS-2026-000123。 */
+  code: string
   name: string
   description?: string | null
   type: DictRef

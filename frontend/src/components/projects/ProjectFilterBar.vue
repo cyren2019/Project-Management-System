@@ -27,12 +27,15 @@
       clearable
     >
       <el-option
-        v-for="item in PROJECT_STATUS_OPTIONS.filter((s) => s.value !== 'ARCHIVED')"
+        v-for="item in PROJECT_STATUS_OPTIONS"
         :key="item.value"
         :label="item.label"
         :value="item.value"
       />
     </el-select>
+    <span v-if="workspace.filters.status === 'ARCHIVED'" class="filter-label">
+      已归档项目仅在列表中显示
+    </span>
     <span class="filter-label">{{ t('workspace.filterPeriod') }}</span>
     <el-date-picker
       v-model="dateRange"

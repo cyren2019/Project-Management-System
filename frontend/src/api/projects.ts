@@ -24,6 +24,8 @@ export const projectApi = {
     http.patch<ProjectDetail>(`/projects/${id}/status`, { status, version }).then((r) => r.data),
   archive: (id: number, version?: number) =>
     http.post<ProjectDetail>(`/projects/${id}/archive`, { version }).then((r) => r.data),
+  restore: (id: number, version?: number) =>
+    http.post<ProjectDetail>(`/projects/${id}/restore`, { version }).then((r) => r.data),
   members: (id: number) =>
     http.get<ProjectMember[]>(`/projects/${id}/members`).then((r) => r.data),
   activities: (id: number, limit = 50) =>

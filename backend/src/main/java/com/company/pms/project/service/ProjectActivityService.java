@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** 项目负责人变更、成员权限变更与转让申请的记录。 */
+/** 项目负责人变更、成员权限变更、转让申请与归档/恢复的记录。 */
 @Service
 @RequiredArgsConstructor
 public class ProjectActivityService {

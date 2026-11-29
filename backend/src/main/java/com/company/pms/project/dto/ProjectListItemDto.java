@@ -8,6 +8,7 @@ import java.util.List;
 
 public record ProjectListItemDto(
         Long id,
+        String code,
         String name,
         String description,
         DictRef type,
@@ -24,5 +25,7 @@ public record ProjectListItemDto(
         boolean overdue,
         ProjectFolderDto folder,
         List<String> tags,
+        Integer version,
+        boolean canArchive,
         OffsetDateTime createdAt) {
 }

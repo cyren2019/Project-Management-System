@@ -51,6 +51,16 @@
     ORDER BY p.updated_at DESC, p.id DESC
   </select>
 
+  <select id="countActiveByName" resultType="long">
+    SELECT COUNT(*)
+    FROM projects
+    WHERE lower(trim(name)) = lower(#{name})
+      AND status &lt;&gt; 'ARCHIVED'
+    <if test="excludeId != null">
+      AND id &lt;&gt; #{excludeId}
+    </if>
+  </select>
+
   <select id="findForTimeline" resultMap="ProjectMap">
     SELECT p.*
     FROM projects p

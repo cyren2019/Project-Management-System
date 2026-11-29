@@ -10,6 +10,8 @@ import com.company.pms.dictionary.domain.DictItem;
 import com.company.pms.dictionary.dto.DictItemDto;
 import com.company.pms.dictionary.dto.DictItemRequest;
 import com.company.pms.dictionary.mapper.DictItemMapper;
+import com.company.pms.milestone.mapper.MilestoneMapper;
+import com.company.pms.project.mapper.ProjectMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class DictionaryService {
 
     private final DictItemMapper dictItemMapper;
+    private final ProjectMapper projectMapper;
+    private final MilestoneMapper milestoneMapper;
     private final AuditService auditService;
 
     public Map<String, List<DictItemDto>> listEnabled() {
@@ -107,6 +111,29 @@ public class DictionaryService {
                 Map.of("code", item.getCode(), "label", item.getLabel(),
                         "enabled", Boolean.TRUE.equals(item.getEnabled())));
         return DictItemDto.from(dictItemMapper.selectById(id));
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        DictItem item = dictItemMapper.selectById(id);
+        if (item == null) {
+            throw BizException.notFound("字典项不存在");
+        }
+        DictCategory category = DictCategory.valueOf(item.getCategory());
+        long usage = category == DictCategory.PROJECT_TYPE
+                ? projectMapper.countByTypeCode(item.getCode())
+                : milestoneMapper.countByTypeCode(item.getCode());
+        if (usage > 0) {
+            String type = category == DictCategory.PROJECT_TYPE ? "项目类型" : "节点类型";
+            String target = category == DictCategory.PROJECT_TYPE ? "个项目" : "个节点";
+            throw BizException.conflict(ErrorCodes.CONFLICT,
+                    "该" + type + "已被 " + usage + " " + target + "使用，无法删除；可先停用");
+        }
+        dictItemMapper.deleteById(id);
+        auditService.record(LogCategory.SYSTEM.name(), "DICTIONARY_DELETED",
+                AuditService.DICTIONARY, id,
+                Map.of("category", item.getCategory(), "code", item.getCode(),
+                        "label", item.getLabel()), null);
     }
 
     private void apply(DictItem item, DictItemRequest request) {

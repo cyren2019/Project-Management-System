@@ -32,9 +32,10 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="100">
+      <el-table-column label="操作" width="150">
         <template #default="{ row }">
           <el-button text size="small" @click="openEdit(row)">编辑</el-button>
+          <el-button text size="small" type="danger" @click="removeItem(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -78,7 +79,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { dictionaryApi } from '@/api/dictionaries'
 import { errorMessage } from '@/api/http'
@@ -174,6 +175,30 @@ async function submit() {
     ElMessage.error(errorMessage(error))
   } finally {
     saving.value = false
+  }
+}
+
+async function removeItem(item: DictItem) {
+  if (!item.id) {
+    return
+  }
+  const usedBy = item.category === 'PROJECT_TYPE' ? '项目' : '节点'
+  try {
+    await ElMessageBox.confirm(
+      `删除后不可恢复；已被${usedBy}使用的类型无法删除。确认删除「${item.label}」？`,
+      '删除字典项',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  try {
+    await dictionaryApi.remove(item.id)
+    ElMessage.success('字典项已删除')
+    await load()
+    await dictionaryStore.load(true)
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
   }
 }
 

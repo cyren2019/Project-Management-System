@@ -97,7 +97,9 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   PROJECT_TRANSFER_REQUESTED: '转让申请',
   PROJECT_TRANSFER_ACCEPTED: '转让已接受',
   PROJECT_TRANSFER_REJECTED: '转让被拒绝',
-  PROJECT_TRANSFER_CANCELED: '转让已撤回'
+  PROJECT_TRANSFER_CANCELED: '转让已撤回',
+  PROJECT_ARCHIVED: '项目归档',
+  PROJECT_RESTORED: '项目恢复'
 }
 
 /** 日志中心分类与级别展示。 */

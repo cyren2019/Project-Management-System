@@ -57,6 +57,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -118,9 +119,12 @@ public class ProjectService {
                 : templateService.requirePublished(request.templateId());
         Map<String, Object> customValues = templateService.validateAndNormalize(
                 template == null ? null : template.getId(), request.customValues());
+        String name = request.name().trim();
+        ensureUniqueActiveName(name, null);
 
         Project project = new Project();
-        project.setName(request.name().trim());
+        project.setCode(projectMapper.nextCode());
+        project.setName(name);
         project.setDescription(trimToNull(request.description()));
         project.setTypeCode(request.typeCode());
         project.setStatus(ProjectStatus.NOT_STARTED.name());
@@ -139,8 +143,9 @@ public class ProjectService {
         project.setMilestoneDone(0);
         project.setCreatedBy(user.getId());
         project.setVersion(0);
-        project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
-                owner.getDisplayName(), request.typeCode(), template, customValues, tags));
+        project.setSearchText(buildSearchText(project.getCode(), project.getName(),
+                project.getDescription(), owner.getDisplayName(), request.typeCode(),
+                template, customValues, tags));
         projectMapper.insert(project);
 
         insertMember(project.getId(), owner.getId(), ProjectRole.OWNER);
@@ -166,13 +171,30 @@ public class ProjectService {
         Map<String, Object> customValues = templateService.validateAndNormalize(
                 template == null ? null : template.getId(), rawValues);
 
-        if (request.status() != null) {
-            if (request.status() == ProjectStatus.ARCHIVED && !accessService.canOwnerLevel(project)) {
-                throw BizException.forbidden("仅项目负责人可归档项目");
+        String name = request.name().trim();
+        ProjectStatus currentStatus = ProjectStatus.valueOf(project.getStatus());
+        ProjectStatus effectiveStatus = request.status() != null ? request.status() : currentStatus;
+        boolean archiving = effectiveStatus == ProjectStatus.ARCHIVED
+                && currentStatus != ProjectStatus.ARCHIVED;
+        boolean restoring = currentStatus == ProjectStatus.ARCHIVED
+                && effectiveStatus != ProjectStatus.ARCHIVED;
+        if ((archiving || restoring) && !accessService.canOwnerLevel(project)) {
+            throw BizException.forbidden(restoring
+                    ? "仅项目负责人或系统管理员可恢复归档项目"
+                    : "仅项目负责人可归档项目");
+        }
+        // 归档项目不占用名称；恢复或维持活动状态时校验活动项目名称唯一。
+        if (effectiveStatus != ProjectStatus.ARCHIVED) {
+            if (restoring) {
+                ensureRestorableName(name, project.getId());
+            } else {
+                ensureUniqueActiveName(name, project.getId());
             }
+        }
+        if (request.status() != null) {
             applyStatus(project, request.status());
         }
-        project.setName(request.name().trim());
+        project.setName(name);
         project.setDescription(trimToNull(request.description()));
         project.setTypeCode(request.typeCode());
         if (request.visibility() != null) {
@@ -186,11 +208,19 @@ public class ProjectService {
         List<String> tags = normalizeTags(request.tags());
         project.setTags(writeTags(tags));
         User owner = userService.requireById(project.getOwnerId());
-        project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
-                owner.getDisplayName(), project.getTypeCode(), template, customValues, tags));
+        project.setSearchText(buildSearchText(project.getCode(), project.getName(),
+                project.getDescription(), owner.getDisplayName(), project.getTypeCode(),
+                template, customValues, tags));
         project.setVersion(request.version());
         if (projectMapper.updateById(project) == 0) {
             throw BizException.versionConflict();
+        }
+        if (request.status() != null && !request.status().name().equals(currentStatus.name())) {
+            String action = archiving ? "PROJECT_ARCHIVED"
+                    : restoring ? "PROJECT_RESTORED" : "PROJECT_STATUS_CHANGED";
+            auditService.record(action, AuditService.PROJECT, id,
+                    Map.of("status", currentStatus.name()),
+                    Map.of("status", request.status().name()));
         }
         return toDetail(projectMapper.selectById(id));
     }
@@ -198,8 +228,18 @@ public class ProjectService {
     @Transactional
     public ProjectDetailDto patchStatus(Long id, ProjectStatusRequest request) {
         Project project = accessService.requireManageable(id);
-        if (request.status() == ProjectStatus.ARCHIVED && !accessService.canOwnerLevel(project)) {
-            throw BizException.forbidden("仅项目负责人可归档项目");
+        ProjectStatus currentStatus = ProjectStatus.valueOf(project.getStatus());
+        boolean archiving = request.status() == ProjectStatus.ARCHIVED
+                && currentStatus != ProjectStatus.ARCHIVED;
+        boolean restoring = currentStatus == ProjectStatus.ARCHIVED
+                && request.status() != ProjectStatus.ARCHIVED;
+        if ((archiving || restoring) && !accessService.canOwnerLevel(project)) {
+            throw BizException.forbidden(restoring
+                    ? "仅项目负责人或系统管理员可恢复归档项目"
+                    : "仅项目负责人可归档项目");
+        }
+        if (restoring) {
+            ensureRestorableName(project.getName(), project.getId());
         }
         String previousStatus = project.getStatus();
         applyStatus(project, request.status());
@@ -209,7 +249,9 @@ public class ProjectService {
         if (projectMapper.updateById(project) == 0) {
             throw BizException.versionConflict();
         }
-        auditService.record("PROJECT_STATUS_CHANGED", AuditService.PROJECT, id,
+        String action = archiving ? "PROJECT_ARCHIVED"
+                : restoring ? "PROJECT_RESTORED" : "PROJECT_STATUS_CHANGED";
+        auditService.record(action, AuditService.PROJECT, id,
                 Map.of("status", previousStatus), Map.of("status", project.getStatus()));
         return toDetail(projectMapper.selectById(id));
     }
@@ -217,8 +259,11 @@ public class ProjectService {
     @Transactional
     public ProjectDetailDto archive(Long id, Integer version) {
         Project project = accessService.requireOwnerLevel(id);
+        if (ProjectStatus.ARCHIVED.name().equals(project.getStatus())) {
+            return toDetail(project);
+        }
         String previousStatus = project.getStatus();
-        project.setStatus(ProjectStatus.ARCHIVED.name());
+        applyStatus(project, ProjectStatus.ARCHIVED);
         if (version != null) {
             project.setVersion(version);
         }
@@ -230,6 +275,34 @@ public class ProjectService {
         return toDetail(projectMapper.selectById(id));
     }
 
+    /** 恢复已归档项目：回到归档前状态；重名时要求先改名。 */
+    @Transactional
+    public ProjectDetailDto restore(Long id, Integer version) {
+        Project project = accessService.requireOwnerLevel(id);
+        if (!ProjectStatus.ARCHIVED.name().equals(project.getStatus())) {
+            throw BizException.badRequest("项目未归档");
+        }
+        ensureRestorableName(project.getName(), project.getId());
+        ProjectStatus target = ProjectStatus.NOT_STARTED;
+        if (project.getArchivedFromStatus() != null) {
+            ProjectStatus saved = ProjectStatus.valueOf(project.getArchivedFromStatus());
+            if (saved != ProjectStatus.ARCHIVED) {
+                target = saved;
+            }
+        }
+        String previousStatus = project.getStatus();
+        applyStatus(project, target);
+        if (version != null) {
+            project.setVersion(version);
+        }
+        if (projectMapper.updateById(project) == 0) {
+            throw BizException.versionConflict();
+        }
+        auditService.record("PROJECT_RESTORED", AuditService.PROJECT, id,
+                Map.of("status", previousStatus), Map.of("status", target.name()));
+        return toDetail(projectMapper.selectById(id));
+    }
+
     /**
      * 正式更换负责人。调用方必须先完成权限与确认流程（转让申请审批），
      * 本方法只负责数据写入、成员角色调整与审计。
@@ -238,8 +311,8 @@ public class ProjectService {
     public Project changeOwner(Project project, User newOwner) {
         Long oldOwnerId = project.getOwnerId();
         project.setOwnerId(newOwner.getId());
-        project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
-                newOwner.getDisplayName(), project.getTypeCode(),
+        project.setSearchText(buildSearchText(project.getCode(), project.getName(),
+                project.getDescription(), newOwner.getDisplayName(), project.getTypeCode(),
                 project.getTemplateId() == null ? null : templateService.requireById(project.getTemplateId()),
                 project.getCustomValues(), readTags(project.getTags())));
         if (projectMapper.updateById(project) == 0) {
@@ -336,6 +409,14 @@ public class ProjectService {
     }
 
     private void applyStatus(Project project, ProjectStatus status) {
+        String previousStatus = project.getStatus();
+        if (status == ProjectStatus.ARCHIVED) {
+            if (!ProjectStatus.ARCHIVED.name().equals(previousStatus)) {
+                project.setArchivedFromStatus(previousStatus);
+            }
+        } else {
+            project.setArchivedFromStatus(null);
+        }
         project.setStatus(status.name());
         if (status == ProjectStatus.COMPLETED && project.getActualEndDate() == null) {
             project.setActualEndDate(LocalDate.now(clock));
@@ -358,14 +439,18 @@ public class ProjectService {
         LocalDate today = LocalDate.now(clock);
         Map<Long, String> folderNames = loadFolderNames(projects);
         Map<Long, String> memberRoles = loadMemberRoles(projects);
+        boolean admin = SecurityUtils.currentUser().isGlobalAdmin();
         return projects.stream().map(p -> new ProjectListItemDto(
-                p.getId(), p.getName(), p.getDescription(), typeRef(p.getTypeCode(), types),
+                p.getId(), p.getCode(), p.getName(), p.getDescription(),
+                typeRef(p.getTypeCode(), types),
                 p.getStatus(), p.getVisibility(),
                 new UserRef(p.getOwnerId(), displayName(owners.get(p.getOwnerId()))),
                 memberRoles.get(p.getId()),
                 p.getStartDate(), p.getPlannedEndDate(), p.getActualEndDate(),
                 p.getProgress(), p.getMilestoneTotal(), p.getMilestoneDone(),
                 isOverdue(p, today), folderRef(p, folderNames), tagsOf(p),
+                p.getVersion(),
+                admin || ProjectRole.OWNER.name().equals(memberRoles.get(p.getId())),
                 p.getCreatedAt())).toList();
     }
 
@@ -468,7 +553,8 @@ public class ProjectService {
         }
         ProjectPermissions permissions = accessService.permissionsOf(project);
         return new ProjectDetailDto(
-                project.getId(), project.getName(), project.getDescription(), typeRef(project.getTypeCode(), null),
+                project.getId(), project.getCode(), project.getName(), project.getDescription(),
+                typeRef(project.getTypeCode(), null),
                 project.getStatus(), project.getVisibility(),
                 new UserRef(project.getOwnerId(), displayName(owner)),
                 toMemberDtos(project.getId()),
@@ -549,10 +635,13 @@ public class ProjectService {
         }
     }
 
-    private String buildSearchText(String name, String description, String ownerName, String typeCode,
-                                   Template template, Map<String, Object> customValues,
-                                   List<String> tags) {
+    private String buildSearchText(String code, String name, String description, String ownerName,
+                                   String typeCode, Template template,
+                                   Map<String, Object> customValues, List<String> tags) {
         List<String> parts = new ArrayList<>();
+        if (StringUtils.hasText(code)) {
+            parts.add(code);
+        }
         parts.add(name);
         if (StringUtils.hasText(description)) {
             parts.add(description);
@@ -578,6 +667,29 @@ public class ProjectService {
     private void validateDates(LocalDate start, LocalDate plannedEnd) {
         if (plannedEnd.isBefore(start)) {
             throw BizException.badRequest("预计结束日期不能早于开始日期");
+        }
+    }
+
+    /** 活动项目名称唯一：忽略首尾空白与大小写；归档项目不占用名称。 */
+    private void ensureUniqueActiveName(String rawName, Long excludeId) {
+        String name = rawName.trim();
+        projectMapper.lockActiveName(name.toLowerCase(Locale.ROOT));
+        if (projectMapper.countActiveByName(name, excludeId) > 0) {
+            throw BizException.conflict(ErrorCodes.DUPLICATE,
+                    "已存在同名项目「" + name + "」，请更换名称");
+        }
+    }
+
+    /** 恢复时的重名提示：引导用户先重命名归档项目，而不是直接改创建/编辑名称。 */
+    private void ensureRestorableName(String rawName, Long excludeId) {
+        try {
+            ensureUniqueActiveName(rawName, excludeId);
+        } catch (BizException ex) {
+            if (ErrorCodes.DUPLICATE.equals(ex.getCode())) {
+                throw BizException.conflict(ErrorCodes.DUPLICATE,
+                        "已存在同名项目「" + rawName.trim() + "」，请先重命名本项目后再恢复");
+            }
+            throw ex;
         }
     }
 

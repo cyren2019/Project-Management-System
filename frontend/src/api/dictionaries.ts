@@ -8,5 +8,6 @@ export const dictionaryApi = {
   create: (payload: DictItem) =>
     http.post<DictItem>('/admin/dictionaries', payload).then((r) => r.data),
   update: (id: number, payload: DictItem) =>
-    http.put<DictItem>(`/admin/dictionaries/${id}`, payload).then((r) => r.data)
+    http.put<DictItem>(`/admin/dictionaries/${id}`, payload).then((r) => r.data),
+  remove: (id: number) => http.delete(`/admin/dictionaries/${id}`).then(() => undefined)
 }

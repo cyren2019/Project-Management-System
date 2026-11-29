@@ -28,6 +28,8 @@ import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 /**
@@ -123,12 +125,15 @@ public class ProjectTransferService {
         projectService.changeOwner(project, newOwner);
         resolve(row, ACCEPTED);
 
-        notificationService.send(from.getId(), NotificationType.PROJECT_TRANSFER_ACCEPTED,
+        // changeOwner 已更新 projects 行；通知走 REQUIRES_NEW 时，其 projects 外键检查
+        // 会等待本事务持有的行锁，形成自等待死锁。提交后再发送通知。
+        afterCommit(() -> notificationService.send(from.getId(),
+                NotificationType.PROJECT_TRANSFER_ACCEPTED,
                 "转让申请已接受",
                 newOwner.getDisplayName() + " 已接受项目「" + project.getName()
                         + "」的转让申请，项目负责人已变更。",
                 project.getId(), null, row.getId(), "/?project=" + project.getId(),
-                "transfer-accepted:" + row.getId());
+                "transfer-accepted:" + row.getId()));
         auditService.record("PROJECT_TRANSFER_ACCEPTED", AuditService.PROJECT, project.getId(),
                 Map.of("transferRequestId", id, "status", PENDING),
                 Map.of("transferRequestId", id, "status", ACCEPTED, "ownerId", newOwner.getId()));
@@ -228,6 +233,20 @@ public class ProjectTransferService {
 
     private String projectName(Project project) {
         return project == null ? "-" : project.getName();
+    }
+
+    private void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        action.run();
+                    }
+                });
     }
 
     private String trimToNull(String value) {

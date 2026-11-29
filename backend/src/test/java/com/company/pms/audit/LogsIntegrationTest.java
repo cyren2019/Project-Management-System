@@ -54,8 +54,10 @@ class LogsIntegrationTest extends IntegrationTestBase {
         stranger = newUser("log-stranger");
 
         loginAs(owner);
-        publicProject = createProject("公开日志项目", ProjectVisibility.PUBLIC);
-        privateProject = createProject("私有日志项目", ProjectVisibility.PRIVATE);
+        publicProject = createProject(uniqueProjectName("公开日志项目"),
+                ProjectVisibility.PUBLIC);
+        privateProject = createProject(uniqueProjectName("私有日志项目"),
+                ProjectVisibility.PRIVATE);
         loginAs(owner);
         projectService.addMember(privateProject.id(), new AddMemberRequest(member.getId(), ProjectRole.MEMBER));
     }
@@ -94,7 +96,7 @@ class LogsIntegrationTest extends IntegrationTestBase {
                 Map.of("projectId", privateProject.id(), "role", "MEMBER"));
         auditService.record(LogCategory.ALERT.name(), "ALERT_MILESTONE_OVERDUE",
                 AuditService.SYSTEM_ENTITY, 0L, null,
-                Map.of("projectId", privateProject.id(), "projectName", "私有日志项目",
+                Map.of("projectId", privateProject.id(), "projectName", privateProject.name(),
                         "milestoneName", "M1", "plannedDate", "2026-01-01"));
         auditService.record(LogCategory.ALERT.name(), "ALERT_LOGIN_LOCKED",
                 AuditService.SYSTEM_ENTITY, 0L, null,

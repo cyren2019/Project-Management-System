@@ -37,6 +37,17 @@
         </template>
       </el-alert>
 
+      <el-alert
+        v-if="detail.status === 'ARCHIVED'"
+        class="archive-hint"
+        type="info"
+        :closable="false"
+        show-icon
+        :title="detail.permissions.canArchive
+          ? '项目已归档：可编辑基本信息或恢复项目'
+          : '项目已归档：仅可编辑基本信息'"
+      />
+
       <div class="action-bar">
         <el-button
           v-if="detail.permissions.canEdit"
@@ -47,21 +58,22 @@
           编辑项目
         </el-button>
         <el-button
-          v-if="detail.permissions.canCreateMilestone"
+          v-if="detail.permissions.canCreateMilestone && detail.status !== 'ARCHIVED'"
           size="small"
           @click="workspace.openCreateMilestone(detail.id)"
         >
           新建节点
         </el-button>
         <el-button
-          v-if="detail.permissions.canManageSubProjects"
+          v-if="detail.permissions.canManageSubProjects && detail.status !== 'ARCHIVED'"
           size="small"
           @click="workspace.openCreateSubProject(detail.id)"
         >
           新建子项目
         </el-button>
         <el-button
-          v-if="detail.permissions.canTransferOwner && detail.owner?.id === auth.user?.id"
+          v-if="detail.permissions.canTransferOwner && detail.owner?.id === auth.user?.id
+            && detail.status !== 'ARCHIVED'"
           size="small"
           @click="transferVisible = true"
         >
@@ -76,6 +88,15 @@
         >
           归档
         </el-button>
+        <el-button
+          v-if="detail.permissions.canArchive && detail.status === 'ARCHIVED'"
+          size="small"
+          type="primary"
+          plain
+          @click="restoreProject"
+        >
+          恢复项目
+        </el-button>
       </div>
 
       <div class="section">
@@ -83,6 +104,9 @@
         <el-descriptions :column="2" size="small" border>
           <el-descriptions-item label="项目负责人">
             {{ detail.owner?.displayName || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="项目编号">
+            <span class="project-code">{{ detail.code }}</span>
           </el-descriptions-item>
           <el-descriptions-item label="开始日期">{{ detail.startDate }}</el-descriptions-item>
           <el-descriptions-item label="预计结束">{{ detail.plannedEndDate }}</el-descriptions-item>
@@ -650,9 +674,11 @@ async function archiveProject() {
     return
   }
   try {
-    await ElMessageBox.confirm('归档后项目将从列表与时间轴中隐藏，确认归档？', '归档项目', {
-      type: 'warning'
-    })
+    await ElMessageBox.confirm(
+      '归档后项目将从默认列表与时间轴中隐藏，可在状态筛选「已归档」中恢复，确认归档？',
+      '归档项目',
+      { type: 'warning' }
+    )
   } catch {
     return
   }
@@ -660,6 +686,29 @@ async function archiveProject() {
     const updated = await projectApi.archive(detail.value.id, detail.value.version)
     workspace.projectDetail = updated
     ElMessage.success('项目已归档')
+    await reload()
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+async function restoreProject() {
+  if (!detail.value) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm(
+      '恢复后项目将回到归档前状态并重新出现在列表与时间轴中，确认恢复？',
+      '恢复项目',
+      { type: 'info' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const updated = await projectApi.restore(detail.value.id, detail.value.version)
+    workspace.projectDetail = updated
+    ElMessage.success('项目已恢复')
     await reload()
   } catch (error) {
     ElMessage.error(errorMessage(error))
@@ -704,12 +753,22 @@ async function archiveProject() {
   color: var(--pms-muted);
 }
 
+.archive-hint {
+  margin-bottom: 8px;
+}
+
 .action-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px 0 14px;
   border-bottom: 1px solid var(--pms-line-soft);
+}
+
+.project-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--pms-muted);
 }
 
 .section {

@@ -75,7 +75,11 @@
 
         <el-col v-if="isEdit" :span="12">
           <el-form-item label="项目状态">
-            <el-select v-model="form.status" style="width: 100%">
+            <el-select
+              v-model="form.status"
+              style="width: 100%"
+              :disabled="form.status === 'ARCHIVED' && !canArchive"
+            >
               <el-option
                 v-for="item in PROJECT_STATUS_OPTIONS"
                 :key="item.value"
@@ -89,12 +93,8 @@
 
         <el-col :span="24">
           <el-form-item label="项目模板">
-            <el-select
-              v-model="form.templateId"
-              clearable
-              placeholder="不使用模板"
-              style="width: 100%"
-            >
+            <el-select v-model="form.templateId" placeholder="请选择模板" style="width: 100%">
+              <el-option label="不适用模板" :value="NO_TEMPLATE" />
               <el-option
                 v-for="template in templates"
                 :key="template.id"
@@ -237,6 +237,8 @@ import type {
   TemplateField
 } from '@/types'
 
+const NO_TEMPLATE = 0
+
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
 const auth = useAuthStore()
@@ -245,6 +247,7 @@ const { t } = useI18n()
 const formRef = ref<FormInstance>()
 const templates = ref<Template[]>([])
 const saving = ref(false)
+const nameConflict = ref('')
 
 const initialOwner = computed(() => {
   const editing = workspace.editingProject
@@ -278,13 +281,25 @@ const form = reactive({
   plannedEndDate: addDays(todayString(), 30),
   visibility: 'PUBLIC' as ProjectVisibility,
   status: 'NOT_STARTED' as ProjectStatus,
-  templateId: null as number | null,
+  templateId: NO_TEMPLATE,
   tags: [] as string[],
   customValues: {} as Record<string, any>
 })
 
 const rules: FormRules = {
-  name: [{ required: true, message: '请输入项目名称', trigger: 'blur' }],
+  name: [
+    { required: true, message: '请输入项目名称', trigger: 'blur' },
+    {
+      validator: (_rule, _value, callback) => {
+        if (nameConflict.value) {
+          callback(new Error(nameConflict.value))
+          return
+        }
+        callback()
+      },
+      trigger: 'blur'
+    }
+  ],
   typeCode: [{ required: true, message: '请选择项目类型', trigger: 'change' }],
   ownerId: [{ required: true, message: '请选择负责人', trigger: 'change' }],
   startDate: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
@@ -314,6 +329,7 @@ const selectedTemplateName = computed(() => {
 })
 
 function resetForm(project: ProjectDetail | null) {
+  nameConflict.value = ''
   if (project) {
     form.name = project.name
     form.description = project.description ?? ''
@@ -323,7 +339,7 @@ function resetForm(project: ProjectDetail | null) {
     form.plannedEndDate = project.plannedEndDate
     form.visibility = project.visibility
     form.status = project.status
-    form.templateId = project.templateId ?? null
+    form.templateId = project.templateId ?? NO_TEMPLATE
     form.tags = [...(project.tags ?? [])]
     form.customValues = { ...(project.customValues ?? {}) }
   } else {
@@ -335,7 +351,7 @@ function resetForm(project: ProjectDetail | null) {
     form.plannedEndDate = addDays(todayString(), 30)
     form.visibility = 'PUBLIC'
     form.status = 'NOT_STARTED'
-    form.templateId = null
+    form.templateId = NO_TEMPLATE
     form.tags = []
     form.customValues = {}
   }
@@ -358,6 +374,13 @@ watch(() => workspace.projectDialogOpen, (open) => {
   }
 }, { immediate: true })
 
+watch(() => form.name, () => {
+  if (nameConflict.value) {
+    nameConflict.value = ''
+    formRef.value?.clearValidate('name')
+  }
+})
+
 async function submit() {
   if (!formRef.value) {
     return
@@ -377,9 +400,9 @@ async function submit() {
       ownerId: form.ownerId,
       startDate: form.startDate,
       plannedEndDate: form.plannedEndDate,
-      templateId: form.templateId,
+      templateId: form.templateId === NO_TEMPLATE ? null : form.templateId,
       tags: form.tags,
-      customValues: form.customValues
+      customValues: form.templateId === NO_TEMPLATE ? {} : form.customValues
     }
     let saved: ProjectDetail
     if (workspace.editingProject) {
@@ -398,7 +421,11 @@ async function submit() {
       await workspace.selectProject(saved.id)
     }
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
+    if (error instanceof ApiError && error.code === 'DUPLICATE') {
+      nameConflict.value = error.message
+      formRef.value?.validateField('name').catch(() => undefined)
+      ElMessage.warning(error.message)
+    } else if (error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
       ElMessage.error('项目已被他人修改，请关闭后刷新重试')
     } else {
       ElMessage.error(errorMessage(error))

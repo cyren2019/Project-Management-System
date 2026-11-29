@@ -71,4 +71,10 @@ public class ProjectController {
         return projectService.archive(id, request == null ? null : request.version());
     }
 
+    @PostMapping("/{id}/restore")
+    public ProjectDetailDto restore(@PathVariable Long id,
+                                    @RequestBody(required = false) VersionRequest request) {
+        return projectService.restore(id, request == null ? null : request.version());
+    }
+
 }

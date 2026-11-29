@@ -37,5 +37,6 @@ export const templateApi = {
   update: (id: number, payload: TemplatePayload) =>
     http.put<Template>(`/admin/templates/${id}`, payload).then((r) => r.data),
   clone: (id: number) => http.post<Template>(`/admin/templates/${id}/clone`).then((r) => r.data),
-  publish: (id: number) => http.post<Template>(`/admin/templates/${id}/publish`).then((r) => r.data)
+  publish: (id: number) => http.post<Template>(`/admin/templates/${id}/publish`).then((r) => r.data),
+  remove: (id: number) => http.delete(`/admin/templates/${id}`).then(() => undefined)
 }

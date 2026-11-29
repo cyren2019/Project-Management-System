@@ -17,6 +17,7 @@ const publicGroup = PROJECT_GROUPS[2].key
 
 function project(overrides: Partial<ProjectListItem> & { id: number }): ProjectListItem {
   return {
+    code: `PMS-2026-${String(overrides.id).padStart(6, '0')}`,
     name: `项目 ${overrides.id}`,
     type: { code: 'DEV', label: '研发' },
     status: 'IN_PROGRESS',
@@ -28,6 +29,8 @@ function project(overrides: Partial<ProjectListItem> & { id: number }): ProjectL
     milestoneDone: 0,
     overdue: false,
     tags: [],
+    version: 0,
+    canArchive: false,
     ...overrides
   }
 }

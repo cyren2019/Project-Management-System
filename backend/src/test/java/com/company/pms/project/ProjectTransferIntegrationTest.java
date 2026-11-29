@@ -66,7 +66,7 @@ class ProjectTransferIntegrationTest extends IntegrationTestBase {
     private ProjectDetailDto createProject(User owner) {
         loginAs(owner);
         return projectService.create(new CreateProjectRequest(
-                "转让集成测试", null, "AI", ProjectVisibility.PUBLIC, owner.getId(),
+                uniqueProjectName("转让集成测试"), null, "AI", ProjectVisibility.PUBLIC, owner.getId(),
                 LocalDate.now(), LocalDate.now().plusDays(30), null, null, null, null));
     }
 
