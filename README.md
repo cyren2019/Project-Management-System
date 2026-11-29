@@ -226,6 +226,10 @@ STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file d
 
 ## 版本记录
 
+### v0.1.8
+
+- 时间轴「周」尺度刻度改为显示 ISO 周序号（如「第44周」，周一为一周起点）
+
 ### v0.1.7
 
 - 新增项目编号 `code`（`PMS-YYYY-NNNNNN`），详情与搜索可见，创建后不可修改

@@ -13,7 +13,7 @@
 
   <groupId>com.company</groupId>
   <artifactId>pms-backend</artifactId>
-  <version>0.1.7</version>
+  <version>0.1.8</version>
   <name>pms-backend</name>
   <description>DT Project Management System backend</description>
 
