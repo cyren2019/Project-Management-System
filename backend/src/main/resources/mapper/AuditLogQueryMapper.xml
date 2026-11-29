@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.company.pms.audit.mapper.AuditLogQueryMapper">
+
+  <resultMap id="LogRowMap" type="com.company.pms.audit.dto.LogRow" autoMapping="true">
+    <id property="id" column="id"/>
+    <result property="beforeValue" column="before_value"
+            typeHandler="com.company.pms.common.JsonbTypeHandler"/>
+    <result property="afterValue" column="after_value"
+            typeHandler="com.company.pms.common.JsonbTypeHandler"/>
+  </resultMap>
+
+  <!-- 项目日志：公开项目或项目成员；全局管理员全部可见。 -->
+  <sql id="projectReadable">
+    (<choose>
+      <when test="globalAdmin">1 = 1</when>
+      <otherwise>
+        p.visibility = 'PUBLIC'
+        OR EXISTS (SELECT 1 FROM project_members pm
+                   WHERE pm.project_id = a.project_id AND pm.user_id = #{userId})
+      </otherwise>
+    </choose>)
+  </sql>
+
+  <!-- 权限日志：仅项目成员；全局管理员全部可见。 -->
+  <sql id="projectMember">
+    (<choose>
+      <when test="globalAdmin">1 = 1</when>
+      <otherwise>
+        EXISTS (SELECT 1 FROM project_members pm
+                WHERE pm.project_id = a.project_id AND pm.user_id = #{userId})
+      </otherwise>
+    </choose>)
+  </sql>
+
+  <sql id="logWhere">
+    WHERE a.category IS NOT NULL
+      AND a.category IN
+      <foreach collection="categories" item="cat" open="(" separator="," close=")">
+        #{cat}
+      </foreach>
+      AND (
+        (a.category = 'PROJECT' AND a.project_id IS NOT NULL
+          AND <include refid="projectReadable"/>)
+        OR (a.category = 'PERMISSION' AND a.project_id IS NOT NULL
+          AND <include refid="projectMember"/>)
+        OR (a.category = 'NOTIFICATION' AND a.entity_type = 'USER'
+          AND a.entity_id = #{userId})
+        OR (a.category = 'ALERT' AND a.project_id IS NOT NULL
+          AND <include refid="projectReadable"/>)
+        OR (a.project_id IS NULL AND #{sysAdmin} = TRUE
+          AND a.category IN ('PERMISSION', 'ALERT'))
+        OR (a.category IN ('SYSTEM', 'FAULT') AND #{sysAdmin} = TRUE)
+      )
+      <if test="projectId != null">AND a.project_id = #{projectId}</if>
+      <if test="actorId != null">AND a.actor_id = #{actorId}</if>
+      <if test="from != null">AND a.created_at &gt;= #{from}</if>
+      <if test="to != null">AND a.created_at &lt; #{to}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (
+          a.action ILIKE CONCAT('%', #{keyword}, '%')
+          OR a.before_value::text ILIKE CONCAT('%', #{keyword}, '%')
+          OR a.after_value::text ILIKE CONCAT('%', #{keyword}, '%')
+          OR p.name ILIKE CONCAT('%', #{keyword}, '%')
+        )
+      </if>
+  </sql>
+
+  <select id="selectLogs" resultMap="LogRowMap">
+    SELECT a.id, a.category, a.action, a.actor_id, a.entity_type, a.entity_id,
+           a.project_id, p.name AS project_name, a.before_value, a.after_value, a.created_at
+    FROM audit_log a
+    LEFT JOIN projects p ON p.id = a.project_id
+    <include refid="logWhere"/>
+    ORDER BY a.created_at DESC, a.id DESC
+    OFFSET #{offset} LIMIT #{limit}
+  </select>
+
+  <select id="countLogs" resultType="long">
+    SELECT count(*)
+    FROM audit_log a
+    LEFT JOIN projects p ON p.id = a.project_id
+    <include refid="logWhere"/>
+  </select>
+
+</mapper>

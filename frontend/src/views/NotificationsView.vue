@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <div class="page-title">通知中心</div>
-        <div class="page-sub">项目成员变更、节点指派与到期提醒</div>
+        <div class="page-sub">项目成员变更、转让申请、节点指派与到期提醒</div>
       </div>
       <div class="head-actions">
         <el-switch
@@ -28,6 +28,7 @@
           <el-icon>
             <Bell v-if="item.type === 'MILESTONE_DUE_SOON' || item.type === 'MILESTONE_OVERDUE'" />
             <UserFilled v-else-if="item.type === 'PROJECT_MEMBER_ADDED'" />
+            <Switch v-else-if="item.type.startsWith('PROJECT_TRANSFER_')" />
             <Flag v-else />
           </el-icon>
         </div>
@@ -46,8 +47,18 @@
           <div class="notice-time">{{ formatDateTime(item.createdAt) }}</div>
         </div>
         <div class="notice-side">
+          <template v-if="item.type === 'PROJECT_TRANSFER_REQUESTED' && item.transferRequestId">
+            <el-button
+              type="primary"
+              size="small"
+              @click.stop="acceptTransfer(item)"
+            >
+              同意
+            </el-button>
+            <el-button size="small" @click.stop="rejectTransfer(item)">拒绝</el-button>
+          </template>
           <el-button
-            v-if="!item.readAt"
+            v-else-if="!item.readAt"
             text
             size="small"
             @click.stop="markRead(item.id)"
@@ -75,10 +86,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Bell, Flag, Refresh, UserFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Bell, Flag, Refresh, Switch, UserFilled } from '@element-plus/icons-vue'
 import { useNotificationStore } from '@/stores/notifications'
-import { errorMessage } from '@/api/http'
+import { transferApi } from '@/api/transfers'
+import { ApiError, errorMessage } from '@/api/http'
 import { NOTIFICATION_TYPE_LABELS } from '@/constants'
 import type { NotificationItem } from '@/types'
 
@@ -123,6 +135,71 @@ async function markAll() {
 async function markRead(id: number) {
   try {
     await store.markRead(id)
+  } catch (error) {
+    ElMessage.error(errorMessage(error))
+  }
+}
+
+function passwordErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'PASSWORD_MISMATCH') {
+    return '密码错误，请重试'
+  }
+  if (error instanceof ApiError && error.code === 'PASSWORD_CONFIRM_LOCKED') {
+    return error.message
+  }
+  return errorMessage(error)
+}
+
+async function acceptTransfer(item: NotificationItem) {
+  if (!item.transferRequestId) {
+    return
+  }
+  const confirmed = await ElMessageBox.prompt(
+    '接受后将立即成为项目负责人，请输入当前账号密码确认。',
+    '接受项目转让',
+    {
+      inputType: 'password',
+      inputPlaceholder: '当前账号密码',
+      inputValidator: (value: string) => (value ? true : '请输入密码')
+    }
+  ).catch(() => null)
+  if (!confirmed) {
+    return
+  }
+  try {
+    const result = await transferApi.accept(item.transferRequestId, confirmed.value)
+    await store.markRead(item.id).catch(() => undefined)
+    if (result.status === 'ACCEPTED') {
+      ElMessage.success('已接受转让，你已成为项目负责人')
+      await reload()
+      if (item.projectId != null) {
+        await router.push({ path: '/', query: { project: String(item.projectId) } })
+      }
+    } else {
+      ElMessage.warning('转让申请已失效，请联系项目负责人重新发起')
+      await reload()
+    }
+  } catch (error) {
+    ElMessage.error(passwordErrorMessage(error))
+  }
+}
+
+async function rejectTransfer(item: NotificationItem) {
+  if (!item.transferRequestId) {
+    return
+  }
+  try {
+    await ElMessageBox.confirm('确认拒绝该转让申请？发起人会收到通知。', '拒绝转让', {
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  try {
+    await transferApi.reject(item.transferRequestId)
+    await store.markRead(item.id).catch(() => undefined)
+    ElMessage.success('已拒绝转让申请')
+    await reload()
   } catch (error) {
     ElMessage.error(errorMessage(error))
   }
@@ -277,6 +354,9 @@ onMounted(reload)
 
 .notice-side {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .pager {

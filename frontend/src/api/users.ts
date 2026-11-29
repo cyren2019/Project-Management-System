@@ -16,6 +16,7 @@ export interface UserUpdatePayload {
   phone?: string | null
   globalRole?: GlobalRole
   status?: UserStatus
+  currentPassword?: string
 }
 
 export const userApi = {

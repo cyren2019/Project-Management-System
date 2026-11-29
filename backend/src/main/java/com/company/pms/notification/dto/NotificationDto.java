@@ -9,6 +9,7 @@ public record NotificationDto(
         String body,
         Long projectId,
         Long milestoneId,
+        Long transferRequestId,
         String linkUrl,
         boolean milestoneDeleted,
         OffsetDateTime readAt,

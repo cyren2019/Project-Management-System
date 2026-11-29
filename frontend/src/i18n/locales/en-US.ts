@@ -58,6 +58,7 @@ const enUS: MessageSchema = {
     workspace: 'Workspace',
     dashboard: 'Dashboard',
     notifications: 'Notifications',
+    logs: 'Logs',
     admin: 'Admin',
     users: 'Users',
     dictionaries: 'Dictionaries',

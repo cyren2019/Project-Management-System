@@ -9,10 +9,11 @@ public interface NotificationMapper extends BaseMapper<Notification> {
 
     @Insert("""
             INSERT INTO notifications
-                (user_id, type, title, body, project_id, milestone_id, link_url, dedupe_key)
+                (user_id, type, title, body, project_id, milestone_id, transfer_request_id,
+                 link_url, dedupe_key)
             VALUES
                 (#{userId}, #{type}, #{title}, #{body}, #{projectId}, #{milestoneId},
-                 #{linkUrl}, #{dedupeKey})
+                 #{transferRequestId}, #{linkUrl}, #{dedupeKey})
             ON CONFLICT (dedupe_key) DO NOTHING
             """)
     int insertIgnore(@Param("userId") Long userId,
@@ -21,6 +22,7 @@ public interface NotificationMapper extends BaseMapper<Notification> {
                      @Param("body") String body,
                      @Param("projectId") Long projectId,
                      @Param("milestoneId") Long milestoneId,
+                     @Param("transferRequestId") Long transferRequestId,
                      @Param("linkUrl") String linkUrl,
                      @Param("dedupeKey") String dedupeKey);
 }

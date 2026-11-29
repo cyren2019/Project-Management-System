@@ -33,6 +33,11 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/NotificationsView.vue')
       },
       {
+        path: 'logs',
+        name: 'logs',
+        component: () => import('@/views/LogsView.vue')
+      },
+      {
         path: 'admin/users',
         name: 'admin-users',
         component: () => import('@/views/admin/UsersView.vue'),

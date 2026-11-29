@@ -32,12 +32,12 @@ import com.company.pms.project.dto.ProjectListItemDto;
 import com.company.pms.project.dto.ProjectPermissions;
 import com.company.pms.project.dto.ProjectQuery;
 import com.company.pms.project.dto.ProjectStatusRequest;
-import com.company.pms.project.dto.TransferOwnerRequest;
 import com.company.pms.project.dto.UpdateMemberRequest;
 import com.company.pms.project.dto.UpdateProjectRequest;
 import com.company.pms.project.mapper.ProjectFolderMapper;
 import com.company.pms.project.mapper.ProjectMapper;
 import com.company.pms.project.mapper.ProjectMemberMapper;
+import com.company.pms.security.PasswordConfirmationService;
 import com.company.pms.security.ProjectAccessService;
 import com.company.pms.security.SecurityUtils;
 import com.company.pms.setting.service.SettingService;
@@ -85,6 +85,7 @@ public class ProjectService {
     private final TemplateService templateService;
     private final SettingService settingService;
     private final ProjectAccessService accessService;
+    private final PasswordConfirmationService passwordConfirmationService;
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final Clock clock;
@@ -229,22 +230,18 @@ public class ProjectService {
         return toDetail(projectMapper.selectById(id));
     }
 
+    /**
+     * 正式更换负责人。调用方必须先完成权限与确认流程（转让申请审批），
+     * 本方法只负责数据写入、成员角色调整与审计。
+     */
     @Transactional
-    public ProjectDetailDto transferOwner(Long id, TransferOwnerRequest request) {
-        Project project = accessService.requireOwnerLevel(id);
-        if (Objects.equals(project.getOwnerId(), request.newOwnerId())) {
-            throw BizException.badRequest("新负责人不能与当前负责人相同");
-        }
-        User newOwner = userService.requireActiveById(request.newOwnerId());
+    public Project changeOwner(Project project, User newOwner) {
         Long oldOwnerId = project.getOwnerId();
         project.setOwnerId(newOwner.getId());
         project.setSearchText(buildSearchText(project.getName(), project.getDescription(),
                 newOwner.getDisplayName(), project.getTypeCode(),
                 project.getTemplateId() == null ? null : templateService.requireById(project.getTemplateId()),
                 project.getCustomValues(), readTags(project.getTags())));
-        if (request.version() != null) {
-            project.setVersion(request.version());
-        }
         if (projectMapper.updateById(project) == 0) {
             throw BizException.versionConflict();
         }
@@ -258,9 +255,9 @@ public class ProjectService {
                 projectMemberMapper.updateById(oldMember);
             }
         }
-        auditService.record("PROJECT_OWNER_CHANGED", AuditService.PROJECT, id,
+        auditService.record("PROJECT_OWNER_CHANGED", AuditService.PROJECT, project.getId(),
                 Map.of("ownerId", oldOwnerId), Map.of("ownerId", newOwner.getId()));
-        return toDetail(projectMapper.selectById(id));
+        return projectMapper.selectById(project.getId());
     }
 
     public List<MemberDto> listMembers(Long projectId) {
@@ -302,6 +299,10 @@ public class ProjectService {
             throw BizException.badRequest("不能修改项目负责人的成员角色");
         }
         String previousRole = member.getProjectRole();
+        if (Objects.equals(userId, SecurityUtils.currentUserId())
+                && !Objects.equals(previousRole, request.projectRole().name())) {
+            passwordConfirmationService.require(userId, request.currentPassword());
+        }
         member.setProjectRole(request.projectRole().name());
         projectMemberMapper.updateById(member);
         auditService.record("MEMBER_ROLE_CHANGED", AuditService.MEMBER, userId,

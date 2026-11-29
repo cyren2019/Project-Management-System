@@ -3,11 +3,14 @@ package com.company.pms.user.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.PageResult;
 import com.company.pms.common.enums.GlobalRole;
+import com.company.pms.common.enums.LogCategory;
 import com.company.pms.common.enums.UserStatus;
+import com.company.pms.security.PasswordConfirmationService;
 import com.company.pms.user.domain.User;
 import com.company.pms.user.dto.CreateUserRequest;
 import com.company.pms.user.dto.UpdateUserRequest;
@@ -17,6 +20,7 @@ import com.company.pms.user.mapper.UserMapper;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,6 +34,8 @@ public class UserService {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordConfirmationService passwordConfirmationService;
+    private final AuditService auditService;
 
     public User requireById(Long id) {
         User user = userMapper.selectById(id);
@@ -87,12 +93,23 @@ public class UserService {
         user.setStatus(UserStatus.ACTIVE.name());
         user.setMustChangePassword(Boolean.TRUE);
         userMapper.insert(user);
+        auditService.record(LogCategory.SYSTEM.name(), "USER_CREATED",
+                AuditService.USER, user.getId(), null,
+                Map.of("username", user.getUsername(), "displayName", user.getDisplayName(),
+                        "globalRole", user.getGlobalRole()));
         return UserDto.from(userMapper.selectById(user.getId()));
     }
 
     @Transactional
     public UserDto update(Long id, UpdateUserRequest request, Long operatorId) {
         User user = requireById(id);
+        boolean selfRoleChange = id.equals(operatorId) && request.globalRole() != null
+                && !request.globalRole().name().equals(user.getGlobalRole());
+        boolean selfStatusChange = id.equals(operatorId) && request.status() != null
+                && !request.status().name().equals(user.getStatus());
+        if (selfRoleChange || selfStatusChange) {
+            passwordConfirmationService.require(operatorId, request.currentPassword());
+        }
         boolean roleDowngrade = request.globalRole() != null
                 && GlobalRole.SYS_ADMIN.name().equals(user.getGlobalRole())
                 && request.globalRole() != GlobalRole.SYS_ADMIN;
@@ -110,6 +127,10 @@ public class UserService {
                 throw BizException.badRequest("系统至少需要保留一名启用的系统管理员");
             }
         }
+        Map<String, Object> before = Map.of(
+                "displayName", user.getDisplayName(),
+                "globalRole", user.getGlobalRole(),
+                "status", user.getStatus());
         user.setDisplayName(request.displayName().trim());
         user.setEmail(trimToNull(request.email()));
         user.setPhone(trimToNull(request.phone()));
@@ -120,6 +141,10 @@ public class UserService {
             user.setStatus(request.status().name());
         }
         userMapper.updateById(user);
+        auditService.record(LogCategory.SYSTEM.name(), "USER_UPDATED",
+                AuditService.USER, id, before,
+                Map.of("displayName", user.getDisplayName(), "globalRole", user.getGlobalRole(),
+                        "status", user.getStatus()));
         return UserDto.from(userMapper.selectById(id));
     }
 
@@ -129,6 +154,8 @@ public class UserService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(Boolean.TRUE);
         userMapper.updateById(user);
+        auditService.record(LogCategory.SYSTEM.name(), "USER_PASSWORD_RESET",
+                AuditService.USER, id, null, Map.of("username", user.getUsername()));
     }
 
     @Transactional
@@ -143,6 +170,8 @@ public class UserService {
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(Boolean.FALSE);
         userMapper.updateById(user);
+        auditService.record(LogCategory.SYSTEM.name(), "PASSWORD_CHANGED",
+                AuditService.USER, userId, null, Map.of("username", user.getUsername()));
     }
 
     public void touchLastLogin(Long id) {

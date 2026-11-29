@@ -1,6 +1,8 @@
 package com.company.pms.notification.service;
 
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.AppSettingKeys;
+import com.company.pms.common.enums.LogCategory;
 import com.company.pms.common.enums.NotificationType;
 import com.company.pms.common.enums.UserStatus;
 import com.company.pms.milestone.domain.Milestone;
@@ -14,6 +16,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -32,6 +35,7 @@ public class NotificationScheduler {
     private final UserMapper userMapper;
     private final SettingService settingService;
     private final NotificationService notificationService;
+    private final AuditService auditService;
     private final Clock clock;
 
     @Scheduled(cron = "0 0 8 * * *", zone = "Asia/Shanghai")
@@ -58,6 +62,12 @@ public class NotificationScheduler {
             if (project == null) {
                 continue;
             }
+            auditService.record(LogCategory.ALERT.name(), "ALERT_MILESTONE_DUE_SOON",
+                    AuditService.SYSTEM_ENTITY, 0L, null,
+                    Map.of("projectId", project.getId(), "projectName", project.getName(),
+                            "milestoneId", milestone.getId(),
+                            "milestoneName", milestone.getName(),
+                            "plannedDate", milestone.getPlannedDate().toString()));
             for (Long userId : recipients(milestone, project)) {
                 notificationService.send(userId, NotificationType.MILESTONE_DUE_SOON,
                         "节点即将到期",
@@ -81,6 +91,12 @@ public class NotificationScheduler {
             if (project == null) {
                 continue;
             }
+            auditService.record(LogCategory.ALERT.name(), "ALERT_MILESTONE_OVERDUE",
+                    AuditService.SYSTEM_ENTITY, 0L, null,
+                    Map.of("projectId", project.getId(), "projectName", project.getName(),
+                            "milestoneId", milestone.getId(),
+                            "milestoneName", milestone.getName(),
+                            "plannedDate", milestone.getPlannedDate().toString()));
             for (Long userId : recipients(milestone, project)) {
                 notificationService.send(userId, NotificationType.MILESTONE_OVERDUE,
                         "节点已逾期",

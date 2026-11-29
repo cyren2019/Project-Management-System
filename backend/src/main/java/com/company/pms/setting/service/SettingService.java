@@ -1,7 +1,9 @@
 package com.company.pms.setting.service;
 
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.AppSettingKeys;
 import com.company.pms.common.BizException;
+import com.company.pms.common.enums.LogCategory;
 import com.company.pms.setting.domain.AppSetting;
 import com.company.pms.setting.mapper.AppSettingMapper;
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SettingService {
 
     private final AppSettingMapper appSettingMapper;
+    private final AuditService auditService;
 
     public boolean getBoolean(String key, boolean defaultValue) {
         AppSetting setting = appSettingMapper.selectById(key);
@@ -89,6 +92,9 @@ public class SettingService {
                 appSettingMapper.updateById(setting);
             }
         }
+        auditService.record(LogCategory.SYSTEM.name(), "SETTING_UPDATED",
+                AuditService.SETTING, 0L, null,
+                Map.of("keys", values.keySet().stream().sorted().toList()));
         return all();
     }
 

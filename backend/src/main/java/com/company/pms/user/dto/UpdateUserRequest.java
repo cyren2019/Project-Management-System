@@ -20,5 +20,8 @@ public record UpdateUserRequest(
 
         GlobalRole globalRole,
 
-        UserStatus status) {
+        UserStatus status,
+
+        /** 修改自己的全局角色/状态时必须提供当前账号密码。 */
+        String currentPassword) {
 }

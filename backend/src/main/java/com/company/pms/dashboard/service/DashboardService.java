@@ -1,6 +1,10 @@
 package com.company.pms.dashboard.service;
 
+import com.company.pms.audit.service.ActivityDescriber;
+import com.company.pms.common.dto.UserRef;
 import com.company.pms.common.enums.ProjectStatus;
+import com.company.pms.dashboard.dto.DashboardActivityDto;
+import com.company.pms.dashboard.dto.DashboardActivityRow;
 import com.company.pms.dashboard.dto.DashboardSummary;
 import com.company.pms.dashboard.dto.OverdueMilestoneItem;
 import com.company.pms.dashboard.dto.ProjectProgressItem;
@@ -32,6 +36,7 @@ public class DashboardService {
     private final DashboardMapper dashboardMapper;
     private final ProjectMapper projectMapper;
     private final UserMapper userMapper;
+    private final ActivityDescriber activityDescriber;
     private final Clock clock;
 
     public DashboardSummary summary() {
@@ -92,6 +97,37 @@ public class DashboardService {
                 statusCounts.getOrDefault(ProjectStatus.IN_PROGRESS.name(), 0L),
                 statusCounts.getOrDefault(ProjectStatus.COMPLETED.name(), 0L),
                 overdue, due7, due30, statusCounts, progressItems, overdueItems);
+    }
+
+    /** 当前用户可见项目的负责人/权限/转让记录，按时间倒序。 */
+    public List<DashboardActivityDto> activities(int limit) {
+        var user = SecurityUtils.currentUser();
+        int size = limit <= 0 ? 30 : Math.min(limit, 100);
+        List<DashboardActivityRow> rows = dashboardMapper.recentActivities(
+                ActivityDescriber.ACTIONS, user.isGlobalAdmin(), user.getId(), size);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> userIds = new HashSet<>();
+        for (DashboardActivityRow row : rows) {
+            if (row.getActorId() != null) {
+                userIds.add(row.getActorId());
+            }
+            userIds.addAll(activityDescriber.relatedUserIds(row.getAction(), row.getEntityId(),
+                    row.getBeforeValue(), row.getAfterValue()));
+        }
+        Map<Long, User> users = userIds.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
+        return rows.stream().map(row -> {
+            User actor = row.getActorId() == null ? null : users.get(row.getActorId());
+            String summary = activityDescriber.describe(row.getAction(), row.getEntityId(),
+                    row.getBeforeValue(), row.getAfterValue(), users);
+            return new DashboardActivityDto(row.getId(), row.getProjectId(), row.getProjectName(),
+                    row.getAction(),
+                    actor == null ? null : new UserRef(actor.getId(), actor.getDisplayName()),
+                    summary, row.getCreatedAt());
+        }).toList();
     }
 
     private Object valueOf(Map<String, Object> row, String key) {

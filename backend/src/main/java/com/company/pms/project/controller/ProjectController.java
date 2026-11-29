@@ -6,7 +6,6 @@ import com.company.pms.project.dto.ProjectDetailDto;
 import com.company.pms.project.dto.ProjectListItemDto;
 import com.company.pms.project.dto.ProjectQuery;
 import com.company.pms.project.dto.ProjectStatusRequest;
-import com.company.pms.project.dto.TransferOwnerRequest;
 import com.company.pms.project.dto.UpdateProjectRequest;
 import com.company.pms.project.dto.VersionRequest;
 import com.company.pms.project.service.ProjectService;
@@ -72,9 +71,4 @@ public class ProjectController {
         return projectService.archive(id, request == null ? null : request.version());
     }
 
-    @PostMapping("/{id}/transfer-owner")
-    public ProjectDetailDto transferOwner(@PathVariable Long id,
-                                          @Valid @RequestBody TransferOwnerRequest request) {
-        return projectService.transferOwner(id, request);
-    }
 }

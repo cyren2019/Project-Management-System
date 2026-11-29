@@ -18,9 +18,14 @@ public class AuditLog {
     private Long id;
 
     private Long actorId;
+    /** SYSTEM / FAULT / ALERT / NOTIFICATION / PROJECT / PERMISSION。 */
+    private String category;
     private String action;
     private String entityType;
     private Long entityId;
+
+    /** 归集到的项目；项目/成员/子项目事件会被自动填充。 */
+    private Long projectId;
 
     @TableField(value = "before_value", typeHandler = JsonbTypeHandler.class)
     private Map<String, Object> beforeValue;

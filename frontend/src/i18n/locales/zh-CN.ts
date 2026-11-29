@@ -59,6 +59,7 @@ const zhCN = {
     workspace: '工作台',
     dashboard: '统计看板',
     notifications: '通知',
+    logs: '日志',
     admin: '后台管理',
     users: '用户管理',
     dictionaries: '字典管理',

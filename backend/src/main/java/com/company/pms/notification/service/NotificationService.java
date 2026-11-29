@@ -3,7 +3,9 @@ package com.company.pms.notification.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.PageResult;
+import com.company.pms.common.enums.LogCategory;
 import com.company.pms.common.enums.NotificationType;
 import com.company.pms.milestone.domain.Milestone;
 import com.company.pms.milestone.mapper.MilestoneMapper;
@@ -12,7 +14,9 @@ import com.company.pms.notification.dto.NotificationDto;
 import com.company.pms.notification.mapper.NotificationMapper;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +34,7 @@ public class NotificationService {
 
     private final NotificationMapper notificationMapper;
     private final MilestoneMapper milestoneMapper;
+    private final AuditService auditService;
     private final List<NotificationChannel> channels;
 
     /**
@@ -39,9 +44,16 @@ public class NotificationService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void send(Long userId, NotificationType type, String title, String body,
                      Long projectId, Long milestoneId, String linkUrl, String dedupeKey) {
+        send(userId, type, title, body, projectId, milestoneId, null, linkUrl, dedupeKey);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void send(Long userId, NotificationType type, String title, String body,
+                     Long projectId, Long milestoneId, Long transferRequestId,
+                     String linkUrl, String dedupeKey) {
         try {
             int inserted = notificationMapper.insertIgnore(userId, type.name(), title, body,
-                    projectId, milestoneId, linkUrl, dedupeKey);
+                    projectId, milestoneId, transferRequestId, linkUrl, dedupeKey);
             if (inserted == 0) {
                 return;
             }
@@ -52,8 +64,23 @@ public class NotificationService {
             notification.setBody(body);
             notification.setProjectId(projectId);
             notification.setMilestoneId(milestoneId);
+            notification.setTransferRequestId(transferRequestId);
             notification.setLinkUrl(linkUrl);
             notification.setDedupeKey(dedupeKey);
+            Map<String, Object> logDetail = new LinkedHashMap<>();
+            logDetail.put("title", title);
+            if (projectId != null) {
+                logDetail.put("projectId", projectId);
+            }
+            if (milestoneId != null) {
+                logDetail.put("milestoneId", milestoneId);
+            }
+            if (transferRequestId != null) {
+                logDetail.put("transferRequestId", transferRequestId);
+            }
+            // 通知日志：只记收件人本人的视图，管理员也看不到他人的通知。
+            auditService.record(LogCategory.NOTIFICATION.name(), type.name(),
+                    AuditService.USER, userId, null, logDetail);
             for (NotificationChannel channel : channels) {
                 try {
                     channel.deliver(notification);
@@ -112,7 +139,7 @@ public class NotificationService {
     private NotificationDto toDto(Notification notification, boolean milestoneDeleted) {
         return new NotificationDto(notification.getId(), notification.getType(), notification.getTitle(),
                 notification.getBody(), notification.getProjectId(), notification.getMilestoneId(),
-                notification.getLinkUrl(), milestoneDeleted, notification.getReadAt(),
-                notification.getCreatedAt());
+                notification.getTransferRequestId(), notification.getLinkUrl(), milestoneDeleted,
+                notification.getReadAt(), notification.getCreatedAt());
     }
 }

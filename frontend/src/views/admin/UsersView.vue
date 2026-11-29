@@ -116,10 +116,10 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { userApi, type UserCreatePayload, type UserUpdatePayload } from '@/api/users'
-import { errorMessage } from '@/api/http'
+import { ApiError, errorMessage } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { GLOBAL_ROLE_LABELS, GLOBAL_ROLE_OPTIONS } from '@/constants'
 import type { GlobalRole, User, UserStatus } from '@/types'
@@ -221,12 +221,32 @@ async function submit() {
   saving.value = true
   try {
     if (editing.value) {
+      let currentPassword: string | undefined
+      const self = auth.user?.id === editing.value.id
+      const permissionChanged = editing.value.globalRole !== form.globalRole
+        || editing.value.status !== form.status
+      if (self && permissionChanged) {
+        const confirmed = await ElMessageBox.prompt(
+          '修改自己的全局角色或状态需要验证当前账号密码。',
+          '密码确认',
+          {
+            inputType: 'password',
+            inputPlaceholder: '当前账号密码',
+            inputValidator: (value: string) => (value ? true : '请输入密码')
+          }
+        ).catch(() => null)
+        if (!confirmed) {
+          return
+        }
+        currentPassword = confirmed.value
+      }
       const payload: UserUpdatePayload = {
         displayName: form.displayName.trim(),
         email: form.email || null,
         phone: form.phone || null,
         globalRole: form.globalRole,
-        status: form.status
+        status: form.status,
+        currentPassword
       }
       const updated = await userApi.update(editing.value.id, payload)
       if (auth.user?.id === updated.id) {
@@ -248,7 +268,13 @@ async function submit() {
     dialogOpen.value = false
     await load()
   } catch (error) {
-    ElMessage.error(errorMessage(error))
+    if (error instanceof ApiError && error.code === 'PASSWORD_MISMATCH') {
+      ElMessage.error('密码错误，请重试')
+    } else if (error instanceof ApiError && error.code === 'PASSWORD_CONFIRM_LOCKED') {
+      ElMessage.error(error.message)
+    } else {
+      ElMessage.error(errorMessage(error))
+    }
   } finally {
     saving.value = false
   }

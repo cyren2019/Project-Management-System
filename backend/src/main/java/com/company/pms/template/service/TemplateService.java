@@ -1,9 +1,11 @@
 package com.company.pms.template.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.enums.FieldType;
+import com.company.pms.common.enums.LogCategory;
 import com.company.pms.common.enums.TemplateStatus;
 import com.company.pms.common.enums.UserStatus;
 import com.company.pms.template.domain.Template;
@@ -40,6 +42,7 @@ public class TemplateService {
     private final TemplateMapper templateMapper;
     private final TemplateFieldMapper templateFieldMapper;
     private final UserMapper userMapper;
+    private final AuditService auditService;
 
     public List<TemplateDto> publishedList() {
         List<Template> templates = templateMapper.selectList(new LambdaQueryWrapper<Template>()
@@ -98,6 +101,9 @@ public class TemplateService {
         template.setCreatedBy(userId);
         templateMapper.insert(template);
         replaceFields(template.getId(), request.fields());
+        auditService.record(LogCategory.SYSTEM.name(), "TEMPLATE_CREATED",
+                AuditService.TEMPLATE, template.getId(), null,
+                Map.of("name", template.getName(), "version", template.getVersion()));
         return toDto(templateMapper.selectById(template.getId()));
     }
 
@@ -112,6 +118,9 @@ public class TemplateService {
         if (request.fields() != null) {
             replaceFields(id, request.fields());
         }
+        auditService.record(LogCategory.SYSTEM.name(), "TEMPLATE_UPDATED",
+                AuditService.TEMPLATE, id, null,
+                Map.of("name", template.getName(), "version", template.getVersion()));
         return toDto(templateMapper.selectById(id));
     }
 
@@ -141,6 +150,10 @@ public class TemplateService {
             newField.setSortOrder(field.getSortOrder());
             templateFieldMapper.insert(newField);
         }
+        auditService.record(LogCategory.SYSTEM.name(), "TEMPLATE_CLONED",
+                AuditService.TEMPLATE, copy.getId(), null,
+                Map.of("name", copy.getName(), "version", copy.getVersion(),
+                        "sourceTemplateId", source.getId()));
         return toDto(templateMapper.selectById(copy.getId()));
     }
 
@@ -156,6 +169,9 @@ public class TemplateService {
         template.setStatus(TemplateStatus.PUBLISHED.name());
         template.setPublishedAt(OffsetDateTime.now());
         templateMapper.updateById(template);
+        auditService.record(LogCategory.SYSTEM.name(), "TEMPLATE_PUBLISHED",
+                AuditService.TEMPLATE, id, null,
+                Map.of("name", template.getName(), "version", template.getVersion()));
         return toDto(templateMapper.selectById(id));
     }
 

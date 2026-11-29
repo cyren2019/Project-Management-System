@@ -32,7 +32,6 @@
 | PUT | `/projects/{id}` | OWNER/MANAGER/全局管理员；乐观锁 `version` |
 | PATCH | `/projects/{id}/status` | OWNER/MANAGER；归档需 OWNER |
 | POST | `/projects/{id}/archive` | OWNER/全局管理员 |
-| POST | `/projects/{id}/transfer-owner` | OWNER/全局管理员 |
 
 筛选参数：`keyword`（search_text ILIKE）、`type`、`status`、`filterFrom`、`filterTo`、`page`、`size`（默认 50，上限 200）、`includeArchived`。
 
@@ -40,10 +39,60 @@
 
 - `GET /projects/{id}/members` 可读
 - `POST /projects/{id}/members` 管理；Body `{ userId, projectRole }`
-- `PATCH /projects/{id}/members/{userId}` 管理；Body `{ projectRole }`
+- `PATCH /projects/{id}/members/{userId}` 管理；Body `{ projectRole, currentPassword? }`（修改自己的角色时必须带 `currentPassword`）
 - `DELETE /projects/{id}/members/{userId}` 管理
 
 项目响应包含 `permissions`，前端据此显示按钮；服务端仍会独立校验。
+
+## 项目转让申请
+
+转让改为申请制：负责人发起后，目标用户确认才生效。
+
+| 方法 | 路径 | 权限 |
+| --- | --- | --- |
+| POST | `/projects/{id}/transfer-requests` | 当前项目负责人；Body `{ toUserId, password, message? }` |
+| GET | `/projects/{id}/transfer-requests/pending` | 负责人层级；无待确认时返回 `null` |
+| POST | `/transfer-requests/{id}/accept` | 目标用户；Body `{ password }` |
+| POST | `/transfer-requests/{id}/reject` | 目标用户；Body `{ reason? }` |
+| POST | `/transfer-requests/{id}/cancel` | 发起人 |
+
+- 发起与接受都会改变双方权限，必须携带当前账号密码；错误密码返回 403 `PASSWORD_MISMATCH`，连续 5 次失败锁定 15 分钟（429 `PASSWORD_CONFIRM_LOCKED`）。
+- 同一项目同时只允许一个 `PENDING` 申请；接受时若项目负责人已变化，申请自动置为 `CANCELED`。
+- 通知：`PROJECT_TRANSFER_REQUESTED`（发给目标）、`PROJECT_TRANSFER_ACCEPTED/REJECTED`（发给发起人）、`PROJECT_TRANSFER_CANCELED`（发给目标）；通知携带 `transferRequestId` 供通知页直接同意/拒绝。
+
+## 日志中心
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/logs/categories` | 当前账号可见的日志分类 |
+| GET | `/logs?categories=&projectId=&actorId=&from=&to=&keyword=&page=&size=` | 分页日志，服务端按角色与项目可见性过滤 |
+
+分类：`SYSTEM`（系统）、`FAULT`（故障）、`ALERT`（告警）、`NOTIFICATION`（通知）、`PROJECT`（项目）、`PERMISSION`（权限）。
+
+权限矩阵：
+
+| 分类 | SYS_ADMIN | PROJECT_ADMIN | USER |
+| --- | --- | --- | --- |
+| 系统 / 故障 | 全部 | — | — |
+| 告警（项目级） | 全部 | 全部项目 | 可读项目 |
+| 告警（系统级，登录/密码锁定） | 全部 | — | — |
+| 通知 | 仅本人 | 仅本人 | 仅本人 |
+| 项目 | 全部 | 全部项目 | 可读项目（公开或成员） |
+| 权限（项目内） | 全部 | 全部项目 | 仅项目成员 |
+| 权限（全局角色/状态） | 全部 | — | — |
+
+数据来源统一为 `audit_log`（`category` + `project_id`）：系统操作、未处理异常、定时告警、通知发送都会写入审计表；通知日志按收件人过滤。
+
+## 项目动态与留言
+
+| 方法 | 路径 | 权限 |
+| --- | --- | --- |
+| GET | `/projects/{id}/activities?limit=50` | 可读；负责人变更、成员权限变更与转让记录（最多 100 条） |
+| GET | `/projects/{id}/comments` | 可读；最近 200 条，按时间正序 |
+| POST | `/projects/{id}/comments` | 可读；Body `{ content }`，1–2000 字 |
+| DELETE | `/projects/{id}/comments/{commentId}` | 作者或 MANAGER+ |
+
+动态条目返回 `action`、`actor`、`summary`（服务端生成的中文描述）与 `createdAt`，前端只做展示。
 
 ## 里程碑
 
@@ -85,7 +134,9 @@
 
 `audit_log` 记录操作者、动作、实体、前后值与请求 ID。写入使用独立事务，失败时只记日志、不影响业务操作。
 
-覆盖范围：项目状态变更/归档/转让、成员增删改、节点建改删与状态变更、子项目建改删、附件删除。
+V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER/SUBPROJECT 事件从前后快照的 `projectId` 推导；项目属性「变更记录」与看板「项目日志」据此查询。
+
+覆盖范围：项目状态变更/归档、转让申请发起/接受/拒绝/撤回、成员增删改、节点建改删与状态变更、子项目建改删、附件删除。
 
 ## 时间轴
 
@@ -105,6 +156,8 @@
 ## 看板
 
 `GET /dashboard/summary` 返回项目总数、进行中、已完成、`statusCounts`（按状态分布）、逾期节点、7/30 天到期、项目进度 Top20、逾期节点 Top50。逾期与到期节点的统计不计入已完成、已终止、已归档项目。
+
+`GET /dashboard/activities?limit=30` 返回当前用户可见项目的负责人/权限/转让日志（最多 100 条），私有项目对非成员不可见。
 
 ## 后台（仅 SYS_ADMIN）
 

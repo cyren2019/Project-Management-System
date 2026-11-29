@@ -452,9 +452,11 @@ async function download(attachment: AttachmentItem) {
 }
 
 function openProject() {
-  if (detail.value) {
-    void workspace.openProjectDrawer(detail.value.project.id)
+  if (!detail.value) {
+    return
   }
+  // 抽屉状态互斥：切到项目抽屉后节点抽屉自动卸载。
+  void workspace.openProjectDrawer(detail.value.project.id)
 }
 
 function formatSize(bytes: number): string {

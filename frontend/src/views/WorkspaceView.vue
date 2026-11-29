@@ -1,5 +1,7 @@
 <template>
   <div class="workspace">
+    <ProjectFilterBar />
+
     <div v-if="workspace.truncated" class="truncate-bar">
       <el-icon><Warning /></el-icon>
       <span>结果过多，已截断显示。请缩小筛选条件或时间范围以查看更多内容。</span>
@@ -54,6 +56,7 @@ import { Warning } from '@element-plus/icons-vue'
 import TimelineView from '@/components/timeline/TimelineView.vue'
 import NodeCardPanel from '@/components/milestones/NodeCardPanel.vue'
 import ProjectDrawer from '@/components/projects/ProjectDrawer.vue'
+import ProjectFilterBar from '@/components/projects/ProjectFilterBar.vue'
 import MilestoneDrawer from '@/components/milestones/MilestoneDrawer.vue'
 import { buildBoardRows } from '@/components/timeline/boardRows'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -265,4 +268,5 @@ onBeforeUnmount(() => {
   background: var(--pms-fill-soft);
   border-bottom: 1px solid var(--pms-border);
 }
+
 </style>

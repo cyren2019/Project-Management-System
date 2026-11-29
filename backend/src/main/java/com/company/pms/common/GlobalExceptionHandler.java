@@ -1,8 +1,12 @@
 package com.company.pms.common;
 
+import com.company.pms.audit.service.AuditService;
+import com.company.pms.common.enums.LogCategory;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,9 +25,12 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final AuditService auditService;
 
     @ExceptionHandler(BizException.class)
     public ResponseEntity<ProblemDetail> handleBiz(BizException ex) {
@@ -99,10 +106,26 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ProblemDetail> handleUnknown(Exception ex) {
+    public ResponseEntity<ProblemDetail> handleUnknown(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception", ex);
+        Map<String, Object> fault = new LinkedHashMap<>();
+        fault.put("exception", ex.getClass().getName());
+        fault.put("message", truncate(ex.getMessage()));
+        if (request != null) {
+            fault.put("method", request.getMethod());
+            fault.put("path", request.getRequestURI());
+        }
+        auditService.record(LogCategory.FAULT.name(), "UNHANDLED_EXCEPTION",
+                AuditService.SYSTEM_ENTITY, 0L, null, fault);
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
         detail.setProperty("code", ErrorCodes.INTERNAL_ERROR);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(detail);
+    }
+
+    private String truncate(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= 500 ? value : value.substring(0, 500);
     }
 }

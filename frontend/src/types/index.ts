@@ -12,6 +12,30 @@ export type NotificationType =
   | 'MILESTONE_ASSIGNED'
   | 'MILESTONE_DUE_SOON'
   | 'MILESTONE_OVERDUE'
+  | 'PROJECT_TRANSFER_REQUESTED'
+  | 'PROJECT_TRANSFER_ACCEPTED'
+  | 'PROJECT_TRANSFER_REJECTED'
+  | 'PROJECT_TRANSFER_CANCELED'
+
+export type TransferStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELED'
+
+export interface TransferRequest {
+  id: number
+  projectId: number
+  projectName: string
+  fromUser: UserRef
+  toUser: UserRef
+  status: TransferStatus
+  message?: string | null
+  createdAt: string
+  resolvedAt?: string | null
+}
+
+export interface CreateTransferPayload {
+  toUserId: number
+  password: string
+  message?: string | null
+}
 
 export interface PageResult<T> {
   items: T[]
@@ -289,6 +313,48 @@ export interface TimelineResponse {
   truncated: boolean
 }
 
+export interface ProjectActivity {
+  id: number
+  action: string
+  actor?: UserRef | null
+  summary: string
+  createdAt: string
+}
+
+export interface DashboardActivity extends ProjectActivity {
+  projectId: number
+  projectName: string
+}
+
+export interface ProjectComment {
+  id: number
+  user: UserRef
+  content: string
+  createdAt: string
+}
+
+export type LogCategory =
+  | 'SYSTEM'
+  | 'FAULT'
+  | 'ALERT'
+  | 'NOTIFICATION'
+  | 'PROJECT'
+  | 'PERMISSION'
+
+export type LogLevel = 'INFO' | 'WARN' | 'ERROR'
+
+export interface LogItem {
+  id: number
+  category: LogCategory
+  level: LogLevel
+  action: string
+  actor?: UserRef | null
+  projectId?: number | null
+  projectName?: string | null
+  summary: string
+  createdAt: string
+}
+
 export interface NotificationItem {
   id: number
   type: NotificationType
@@ -296,6 +362,7 @@ export interface NotificationItem {
   body: string
   projectId?: number | null
   milestoneId?: number | null
+  transferRequestId?: number | null
   linkUrl?: string | null
   milestoneDeleted: boolean
   readAt?: string | null

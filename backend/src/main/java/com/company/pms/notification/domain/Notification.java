@@ -19,6 +19,7 @@ public class Notification {
     private String body;
     private Long projectId;
     private Long milestoneId;
+    private Long transferRequestId;
     private String linkUrl;
     private String dedupeKey;
     private OffsetDateTime readAt;

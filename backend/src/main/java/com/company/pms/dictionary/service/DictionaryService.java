@@ -1,9 +1,11 @@
 package com.company.pms.dictionary.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.company.pms.audit.service.AuditService;
 import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.enums.DictCategory;
+import com.company.pms.common.enums.LogCategory;
 import com.company.pms.dictionary.domain.DictItem;
 import com.company.pms.dictionary.dto.DictItemDto;
 import com.company.pms.dictionary.dto.DictItemRequest;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DictionaryService {
 
     private final DictItemMapper dictItemMapper;
+    private final AuditService auditService;
 
     public Map<String, List<DictItemDto>> listEnabled() {
         Map<String, List<DictItemDto>> result = new LinkedHashMap<>();
@@ -76,6 +79,10 @@ public class DictionaryService {
         DictItem item = new DictItem();
         apply(item, request);
         dictItemMapper.insert(item);
+        auditService.record(LogCategory.SYSTEM.name(), "DICTIONARY_CREATED",
+                AuditService.DICTIONARY, item.getId(), null,
+                Map.of("category", item.getCategory(), "code", item.getCode(),
+                        "label", item.getLabel()));
         return DictItemDto.from(dictItemMapper.selectById(item.getId()));
     }
 
@@ -89,8 +96,16 @@ public class DictionaryService {
         if (sameCode != null && !sameCode.getId().equals(id)) {
             throw BizException.conflict(ErrorCodes.DUPLICATE, "同分类下编码已存在");
         }
+        Map<String, Object> before = Map.of(
+                "code", item.getCode() == null ? "" : item.getCode(),
+                "label", item.getLabel() == null ? "" : item.getLabel(),
+                "enabled", Boolean.TRUE.equals(item.getEnabled()));
         apply(item, request);
         dictItemMapper.updateById(item);
+        auditService.record(LogCategory.SYSTEM.name(), "DICTIONARY_UPDATED",
+                AuditService.DICTIONARY, id, before,
+                Map.of("code", item.getCode(), "label", item.getLabel(),
+                        "enabled", Boolean.TRUE.equals(item.getEnabled())));
         return DictItemDto.from(dictItemMapper.selectById(id));
     }
 

@@ -88,9 +88,50 @@ export const FIELD_TYPE_OPTIONS: { value: FieldType; label: string }[] = [
   { value: 'USER', label: '用户' }
 ]
 
+/** 项目变更记录的动作短标签（详细文案由后端 summary 提供）。 */
+export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
+  PROJECT_OWNER_CHANGED: '负责人变更',
+  MEMBER_ADDED: '添加成员',
+  MEMBER_ROLE_CHANGED: '角色变更',
+  MEMBER_REMOVED: '移除成员',
+  PROJECT_TRANSFER_REQUESTED: '转让申请',
+  PROJECT_TRANSFER_ACCEPTED: '转让已接受',
+  PROJECT_TRANSFER_REJECTED: '转让被拒绝',
+  PROJECT_TRANSFER_CANCELED: '转让已撤回'
+}
+
+/** 日志中心分类与级别展示。 */
+export const LOG_CATEGORY_LABELS: Record<string, string> = {
+  SYSTEM: '系统日志',
+  FAULT: '故障日志',
+  ALERT: '告警日志',
+  NOTIFICATION: '通知日志',
+  PROJECT: '项目日志',
+  PERMISSION: '权限日志'
+}
+
+export const LOG_CATEGORY_TAG: Record<string, TagType> = {
+  SYSTEM: 'info',
+  FAULT: 'danger',
+  ALERT: 'warning',
+  NOTIFICATION: 'primary',
+  PROJECT: 'success',
+  PERMISSION: 'info'
+}
+
+export const LOG_LEVEL_TAG: Record<string, TagType> = {
+  INFO: 'info',
+  WARN: 'warning',
+  ERROR: 'danger'
+}
+
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   PROJECT_MEMBER_ADDED: '加入项目',
   MILESTONE_ASSIGNED: '节点指派',
   MILESTONE_DUE_SOON: '即将到期',
-  MILESTONE_OVERDUE: '节点逾期'
+  MILESTONE_OVERDUE: '节点逾期',
+  PROJECT_TRANSFER_REQUESTED: '转让申请',
+  PROJECT_TRANSFER_ACCEPTED: '转让已接受',
+  PROJECT_TRANSFER_REJECTED: '转让被拒绝',
+  PROJECT_TRANSFER_CANCELED: '转让已撤回'
 }
