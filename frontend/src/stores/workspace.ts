@@ -12,6 +12,7 @@ import type {
   ProjectDetail,
   ProjectFolder,
   ProjectListItem,
+  SubProject,
   TimelineResponse,
   TimelineRow
 } from '@/types'
@@ -115,6 +116,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const editingProject = ref<ProjectDetail | null>(null)
   const milestoneDialogOpen = ref(false)
   const milestoneDialogProjectId = ref<number | null>(null)
+  const subProjectDialogOpen = ref(false)
+  const subProjectProjectId = ref<number | null>(null)
+  const editingSubProject = ref<SubProject | null>(null)
 
 
   const allowUserCreateProject = ref(true)
@@ -345,6 +349,32 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
+  /** 子项目只影响时间轴；新建后自动展开所属项目，保证新条形立即可见。 */
+  async function refreshAfterSubProjectChange(projectId: number, expand = false) {
+    if (expand && !expandedProjects.value.includes(projectId)) {
+      expandedProjects.value = [...expandedProjects.value, projectId]
+    }
+    await loadTimeline()
+  }
+
+  function openCreateSubProject(projectId: number) {
+    editingSubProject.value = null
+    subProjectProjectId.value = projectId
+    subProjectDialogOpen.value = true
+  }
+
+  function openEditSubProject(subProject: SubProject) {
+    editingSubProject.value = subProject
+    subProjectProjectId.value = subProject.projectId
+    subProjectDialogOpen.value = true
+  }
+
+  function closeSubProjectDialog() {
+    subProjectDialogOpen.value = false
+    subProjectProjectId.value = null
+    editingSubProject.value = null
+  }
+
   async function refreshAfterMilestoneDelete(projectId: number) {
     closeDrawer()
     await loadAll()
@@ -496,6 +526,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     editingProject,
     milestoneDialogOpen,
     milestoneDialogProjectId,
+    subProjectDialogOpen,
+    subProjectProjectId,
+    editingSubProject,
     allowUserCreateProject,
     selectedRow,
     selectedProjectName,
@@ -519,6 +552,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     refreshAfterProjectChange,
     refreshAfterMilestoneChange,
     refreshAfterMilestoneDelete,
+    refreshAfterSubProjectChange,
+    openCreateSubProject,
+    openEditSubProject,
+    closeSubProjectDialog,
     resetFilters,
     setViewRange,
     zoomTo,

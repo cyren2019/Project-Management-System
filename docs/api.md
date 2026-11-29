@@ -62,6 +62,17 @@
 
 删除为软删除：节点与其附件打上 `deleted_at`，数据行与存储对象都保留，可从回收站恢复；所有查询默认排除已删除节点。
 
+## 子项目
+
+| 方法 | 路径 | 权限 |
+| --- | --- | --- |
+| GET | `/projects/{projectId}/sub-projects` | 可读 |
+| POST | `/projects/{projectId}/sub-projects` | MANAGER+ |
+| PUT | `/sub-projects/{id}` | MANAGER+ |
+| DELETE | `/sub-projects/{id}` | MANAGER+ |
+
+子项目是只有名称与起止时间的轻量排期实体（`sub_projects`），不参与项目进度、成员与统计；`endDate` 不得早于 `startDate`，更新需带 `version`。删除为物理删除，仅保留 `SUBPROJECT_DELETED` 审计快照。
+
 ## 附件
 
 - `POST /milestones/{id}/attachments`（multipart `file`）：节点负责人/管理者
@@ -74,13 +85,13 @@
 
 `audit_log` 记录操作者、动作、实体、前后值与请求 ID。写入使用独立事务，失败时只记日志、不影响业务操作。
 
-覆盖范围：项目状态变更/归档/转让、成员增删改、节点建改删与状态变更、附件删除。
+覆盖范围：项目状态变更/归档/转让、成员增删改、节点建改删与状态变更、子项目建改删、附件删除。
 
 ## 时间轴
 
 `GET /timeline?from=YYYY-MM-DD&to=YYYY-MM-DD&keyword=&type=&status=&filterFrom=&filterTo=`
 
-返回 `rows[].project` 与 `rows[].milestones`，仅含视野内节点；上限 200 项目/2000 节点，`truncated` 标记截断。视野跨度上限 1100 天，超出返回 400。
+返回 `rows[].project`（含 `canManage`）、`rows[].subProjects` 与 `rows[].milestones`，节点仅含视野内；子项目返回可见项目的全部区间，由前端按视野裁剪。上限 200 项目 / 2000 节点 / 2000 子项目，`truncated` 标记截断。视野跨度上限 1100 天，超出返回 400。
 
 ## 通知
 

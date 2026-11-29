@@ -207,6 +207,7 @@
 
     <ProjectFormDialog />
     <MilestoneFormDialog />
+    <SubProjectFormDialog />
   </div>
 </template>
 
@@ -218,6 +219,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowDown, Bell, Brush, Check, Moon, Plus, Search, Sunny } from '@element-plus/icons-vue'
 import ProjectFormDialog from '@/components/projects/ProjectFormDialog.vue'
 import MilestoneFormDialog from '@/components/milestones/MilestoneFormDialog.vue'
+import SubProjectFormDialog from '@/components/projects/SubProjectFormDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'

@@ -15,5 +15,6 @@ public record TimelineProjectDto(
         LocalDate plannedEndDate,
         LocalDate actualEndDate,
         Integer progress,
-        boolean overdue) {
+        boolean overdue,
+        boolean canManage) {
 }

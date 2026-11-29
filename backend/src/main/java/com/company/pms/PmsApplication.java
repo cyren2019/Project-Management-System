@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "com.company.pms.template.mapper",
         "com.company.pms.project.mapper",
         "com.company.pms.milestone.mapper",
+        "com.company.pms.subproject.mapper",
         "com.company.pms.attachment.mapper",
         "com.company.pms.notification.mapper",
         "com.company.pms.dashboard.mapper",

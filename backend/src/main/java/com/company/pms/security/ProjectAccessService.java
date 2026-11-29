@@ -113,6 +113,6 @@ public class ProjectAccessService {
     public ProjectPermissions permissionsOf(Project project) {
         boolean manage = canManage(project);
         boolean ownerLevel = canOwnerLevel(project);
-        return new ProjectPermissions(manage, manage, ownerLevel, ownerLevel, manage);
+        return new ProjectPermissions(manage, manage, ownerLevel, ownerLevel, manage, manage);
     }
 }

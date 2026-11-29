@@ -3,12 +3,14 @@ import type {
   ProjectFolder,
   ProjectListItem,
   ProjectVisibility,
-  TimelineRow
+  TimelineRow,
+  TimelineSubProject
 } from '@/types'
 import { parseDate, todayString } from '@/utils/date'
 
 /** 行高是左右严格对齐的唯一来源：左信息格与右轨道共用同一个固定高度。 */
 export const PROJECT_ROW_H = 68
+export const SUB_PROJECT_ROW_H = 34
 export const MILESTONE_ROW_H = 34
 export const VISIBILITY_ROW_H = 34
 export const FOLDER_ROW_H = 32
@@ -47,6 +49,17 @@ export interface BoardProjectRow {
   path: string[]
 }
 
+export interface BoardSubProjectRow {
+  kind: 'subproject'
+  key: string
+  projectId: number
+  subProject: TimelineSubProject
+  /** 继承父项目类型色，避免子项目各自配色。 */
+  color: string
+  canManage: boolean
+  path: string[]
+}
+
 export interface BoardMilestoneRow {
   kind: 'milestone'
   key: string
@@ -74,6 +87,7 @@ export type BoardRow =
   | BoardVisibilityRow
   | BoardFolderRow
   | BoardProjectRow
+  | BoardSubProjectRow
   | BoardMilestoneRow
   | BoardLoadingRow
   | BoardMoreRow
@@ -191,16 +205,34 @@ export function buildBoardRows(input: BoardInput): BoardRow[] {
 
       for (const project of group.projects) {
         const isExpanded = expanded.has(project.id)
+        const timelineRow = timelineByProject.get(project.id) ?? null
         rows.push({
           kind: 'project',
           key: `project:${project.id}`,
           project,
-          timeline: timelineByProject.get(project.id) ?? null,
+          timeline: timelineRow,
           expanded: isExpanded,
           path
         })
         if (!isExpanded) {
           continue
+        }
+
+        // 子项目排在节点之前：先看排期区间，再看单点节点。
+        const subProjects = [...(timelineRow?.subProjects ?? [])].sort((a, b) => {
+          const byStart = a.startDate.localeCompare(b.startDate)
+          return byStart !== 0 ? byStart : a.id - b.id
+        })
+        for (const subProject of subProjects) {
+          rows.push({
+            kind: 'subproject',
+            key: `subproject:${subProject.id}`,
+            projectId: project.id,
+            subProject,
+            color: project.type.color || 'var(--pms-muted)',
+            canManage: !!timelineRow?.project.canManage,
+            path
+          })
         }
 
         const milestones = input.milestonesByProject[project.id]
@@ -252,6 +284,8 @@ export function rowHeight(row: BoardRow): number {
       return VISIBILITY_ROW_H
     case 'folder':
       return FOLDER_ROW_H
+    case 'subproject':
+      return SUB_PROJECT_ROW_H
     case 'milestone':
       return MILESTONE_ROW_H
     case 'milestone-loading':

@@ -161,6 +161,16 @@
                 </span>
                 <span v-if="!layout.row.timeline" class="chip chip-muted">视野外</span>
                 <button
+                  v-if="layout.row.timeline?.project.canManage"
+                  type="button"
+                  class="row-action"
+                  title="新建子项目"
+                  aria-label="新建子项目"
+                  @click.stop="$emit('create-subproject', layout.row.project.id)"
+                >
+                  <el-icon><Plus /></el-icon>
+                </button>
+                <button
                   type="button"
                   class="detail-btn"
                   @click.stop="$emit('open-project', layout.row.project.id)"
@@ -201,6 +211,18 @@
                   · {{ layout.row.project.progress ?? 0 }}%
                 </span>
               </div>
+            </template>
+
+            <template v-else-if="layout.row.kind === 'subproject'">
+              <span class="sub-color" :style="{ background: layout.row.color }" />
+              <span class="sub-name" :title="layout.row.subProject.name">
+                {{ layout.row.subProject.name }}
+              </span>
+              <span class="sub-dates">
+                {{ layout.row.subProject.startDate.slice(5) }} ~
+                {{ layout.row.subProject.endDate.slice(5) }}
+              </span>
+              <el-icon v-if="layout.row.canManage" class="sub-edit"><EditPen /></el-icon>
             </template>
 
             <template v-else-if="layout.row.kind === 'milestone'">
@@ -282,6 +304,24 @@
               />
             </template>
 
+            <template v-else-if="layout.row.kind === 'subproject'">
+              <div
+                v-if="layout.subBar && layout.subBar.visible"
+                class="sub-bar"
+                :class="{
+                  'continues-left': layout.subBar.continuesLeft,
+                  'continues-right': layout.subBar.continuesRight
+                }"
+                :style="{
+                  left: `${layout.subBar.left}px`,
+                  width: `${layout.subBar.width}px`,
+                  background: layout.row.color
+                }"
+                @mouseenter="showSubProjectHover($event, layout.row)"
+                @mouseleave="hover = null"
+              />
+            </template>
+
             <template v-else-if="layout.row.kind === 'milestone'">
               <span
                 v-if="layout.markerVisible"
@@ -318,8 +358,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, Grid, Lock } from '@element-plus/icons-vue'
-import type { TimelineRow } from '@/types'
+import { ArrowDown, EditPen, Grid, Lock, Plus } from '@element-plus/icons-vue'
+import type { TimelineRow, TimelineSubProject } from '@/types'
 import { rowHeight, type BoardRow } from './boardRows'
 import {
   DAY_WIDTH,
@@ -361,6 +401,8 @@ const emit = defineEmits<{
   (e: 'select-project', id: number): void
   (e: 'open-project', id: number): void
   (e: 'toggle-project', id: number): void
+  (e: 'create-subproject', projectId: number): void
+  (e: 'edit-subproject', subProject: TimelineSubProject, projectId: number): void
   (e: 'select-milestone', id: number, projectId: number): void
   (e: 'update-range', range: { from: string; to: string }): void
   (e: 'reset-view'): void
@@ -495,6 +537,7 @@ interface RowLayout {
   bar: ClippedBar | null
   fill: ClippedBar | null
   tail: ClippedBar | null
+  subBar: ClippedBar | null
   dots: DotLayout[]
   markerLeft: number
   markerVisible: boolean
@@ -565,7 +608,22 @@ const layoutRows = computed<RowLayout[]>(() => {
         tail: project.overdue
           ? clipBar(today.value, project.plannedEndDate, props.viewFrom, props.viewTo, dw)
           : null,
+        subBar: null,
         dots: row.timeline ? buildDots(row.timeline, dw) : [],
+        markerLeft: 0,
+        markerVisible: false
+      }
+    }
+    if (row.kind === 'subproject') {
+      return {
+        row,
+        height,
+        bar: null,
+        fill: null,
+        tail: null,
+        subBar: clipBar(row.subProject.startDate, row.subProject.endDate,
+          props.viewFrom, props.viewTo, dw),
+        dots: [],
         markerLeft: 0,
         markerVisible: false
       }
@@ -578,12 +636,23 @@ const layoutRows = computed<RowLayout[]>(() => {
         bar: null,
         fill: null,
         tail: null,
+        subBar: null,
         dots: [],
         markerLeft,
         markerVisible: markerLeft >= 0 && markerLeft <= timelineWidth.value
       }
     }
-    return { row, height, bar: null, fill: null, tail: null, dots: [], markerLeft: 0, markerVisible: false }
+    return {
+      row,
+      height,
+      bar: null,
+      fill: null,
+      tail: null,
+      subBar: null,
+      dots: [],
+      markerLeft: 0,
+      markerVisible: false
+    }
   })
 })
 
@@ -613,6 +682,8 @@ function rowClass(row: BoardRow) {
     'brow-visibility': row.kind === 'visibility',
     'brow-folder': row.kind === 'folder',
     'brow-project': row.kind === 'project',
+    'brow-subproject': row.kind === 'subproject',
+    'can-edit': row.kind === 'subproject' && row.canManage,
     'brow-milestone': row.kind === 'milestone',
     'brow-loading': row.kind === 'milestone-loading',
     'brow-more': row.kind === 'more',
@@ -624,6 +695,10 @@ function rowClass(row: BoardRow) {
 function onRowClick(row: BoardRow) {
   if (row.kind === 'project') {
     emit('select-project', row.project.id)
+  } else if (row.kind === 'subproject') {
+    if (row.canManage) {
+      emit('edit-subproject', row.subProject, row.projectId)
+    }
   } else if (row.kind === 'milestone') {
     emit('select-milestone', row.milestone.id, row.projectId)
   } else if (row.kind === 'visibility' || row.kind === 'folder') {
@@ -681,6 +756,16 @@ function showProjectHover(event: MouseEvent, row: BoardRow) {
 
 function showMilestoneHover(event: MouseEvent, dot: DotLayout) {
   placeHover(event, dot.title, dot.lines)
+}
+
+function showSubProjectHover(event: MouseEvent, row: BoardRow) {
+  if (row.kind !== 'subproject') {
+    return
+  }
+  placeHover(event, row.subProject.name, [
+    `${row.subProject.startDate} ~ ${row.subProject.endDate}`,
+    row.canManage ? '点击编辑子项目' : ''
+  ].filter((line) => !!line))
 }
 
 function placeHover(event: MouseEvent, title: string, lines: string[]) {
@@ -1293,6 +1378,80 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+/* 子项目行 */
+.brow-subproject .cell {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding-left: 34px;
+  cursor: default;
+}
+
+.brow-subproject.can-edit .cell {
+  cursor: pointer;
+}
+
+.sub-color {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 2px;
+  opacity: 0.75;
+}
+
+.sub-name {
+  flex: 1;
+  font-size: 12px;
+  color: var(--pms-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub-dates {
+  font-size: 11px;
+  color: var(--pms-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sub-edit {
+  font-size: 12px;
+  color: var(--pms-muted-light);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.brow:hover .sub-edit {
+  opacity: 1;
+}
+
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pms-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.brow:hover .row-action,
+.brow.selected .row-action {
+  opacity: 1;
+}
+
+.row-action:hover {
+  background: var(--pms-fill);
+  color: var(--pms-primary);
+}
+
 /* 节点行 */
 .brow-milestone .cell {
   flex-direction: row;
@@ -1455,6 +1614,26 @@ onBeforeUnmount(() => {
 
 .ms-marker-dot.overdue {
   box-shadow: 0 0 0 2px var(--pms-danger);
+}
+
+.sub-bar {
+  position: absolute;
+  top: 13px;
+  height: 8px;
+  border-radius: 4px;
+  z-index: 2;
+  opacity: 0.72;
+  cursor: pointer;
+}
+
+.sub-bar.continues-left {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.sub-bar.continues-right {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .ms-diamond {

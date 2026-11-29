@@ -4,6 +4,7 @@ import {
   FOLDER_ROW_H,
   MILESTONE_ROW_H,
   PROJECT_ROW_H,
+  SUB_PROJECT_ROW_H,
   UNGROUPED_KEY,
   VISIBILITY_ROW_H,
   VIS_PRIVATE_KEY,
@@ -195,6 +196,72 @@ describe('boardRows', () => {
     expect(rows[rows.length - 1]).toMatchObject({ kind: 'more', shown: 1, total: 320 })
   })
 
+  it('inserts sub-project rows before milestones when a project is expanded', () => {
+    const timelineRows: TimelineRow[] = [{
+      project: {
+        id: 1,
+        name: '项目 1',
+        type: { code: 'DEV', label: '研发' },
+        status: 'IN_PROGRESS',
+        visibility: 'PUBLIC',
+        startDate: '2026-11-01',
+        plannedEndDate: '2026-12-31',
+        progress: 10,
+        overdue: false,
+        canManage: true
+      },
+      subProjects: [
+        { id: 102, name: '二期', startDate: '2026-11-10', endDate: '2026-11-20', version: 1 },
+        { id: 101, name: '一期', startDate: '2026-11-01', endDate: '2026-11-05', version: 1 }
+      ],
+      milestones: []
+    }]
+    const rows = buildBoardRows({
+      projects: [project({ id: 1 })],
+      folders: [],
+      timelineRows,
+      expandedProjects: [1],
+      milestonesByProject: { 1: [milestone({ id: 11 })] },
+      importanceThreshold: 1
+    })
+    expect(rows.map((row) => row.kind)).toEqual([
+      'project', 'subproject', 'subproject', 'milestone'
+    ])
+    const subProjects = rows.filter((row) => row.kind === 'subproject')
+    expect(subProjects.map((row) => row.kind === 'subproject' && row.subProject.id))
+      .toEqual([101, 102])
+    expect(subProjects[0].kind === 'subproject' && subProjects[0].canManage).toBe(true)
+  })
+
+  it('hides sub-project rows until the project is expanded', () => {
+    const timelineRows: TimelineRow[] = [{
+      project: {
+        id: 1,
+        name: '项目 1',
+        type: { code: 'DEV', label: '研发' },
+        status: 'IN_PROGRESS',
+        visibility: 'PUBLIC',
+        startDate: '2026-11-01',
+        plannedEndDate: '2026-12-31',
+        progress: 10,
+        overdue: false
+      },
+      subProjects: [
+        { id: 101, name: '一期', startDate: '2026-11-01', endDate: '2026-11-05', version: 1 }
+      ],
+      milestones: []
+    }]
+    const rows = buildBoardRows({
+      projects: [project({ id: 1 })],
+      folders: [],
+      timelineRows,
+      expandedProjects: [],
+      milestonesByProject: {},
+      importanceThreshold: 1
+    })
+    expect(rows.map((row) => row.kind)).toEqual(['project'])
+  })
+
   it('keeps row heights fixed per kind so panes stay aligned', () => {
     expect(rowHeight({
       kind: 'visibility', key: 'vis:PUBLIC', label: '公开项目', visibility: 'PUBLIC', count: 1
@@ -204,6 +271,11 @@ describe('boardRows', () => {
     expect(rowHeight({
       kind: 'project', key: 'p', project: project({ id: 1 }), timeline: null, expanded: false, path: []
     })).toBe(PROJECT_ROW_H)
+    expect(rowHeight({
+      kind: 'subproject', key: 's', projectId: 1,
+      subProject: { id: 1, name: '一期', startDate: '2026-11-01', endDate: '2026-11-05', version: 1 },
+      color: '#000', canManage: true, path: []
+    })).toBe(SUB_PROJECT_ROW_H)
     expect(rowHeight({
       kind: 'milestone', key: 'm', projectId: 1,
       milestone: milestone({ id: 1 }), overdue: false, path: []

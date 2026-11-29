@@ -37,6 +37,13 @@
             新建节点
           </el-button>
           <el-button
+            v-if="detail.permissions.canManageSubProjects"
+            size="small"
+            @click="workspace.openCreateSubProject(detail.id)"
+          >
+            新建子项目
+          </el-button>
+          <el-button
             v-if="detail.permissions.canTransferOwner"
             size="small"
             @click="transferVisible = true"

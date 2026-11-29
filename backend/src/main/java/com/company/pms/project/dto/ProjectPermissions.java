@@ -5,5 +5,6 @@ public record ProjectPermissions(
         boolean canManageMembers,
         boolean canArchive,
         boolean canTransferOwner,
-        boolean canCreateMilestone) {
+        boolean canCreateMilestone,
+        boolean canManageSubProjects) {
 }

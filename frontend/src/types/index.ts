@@ -90,6 +90,7 @@ export interface ProjectPermissions {
   canArchive: boolean
   canTransferOwner: boolean
   canCreateMilestone: boolean
+  canManageSubProjects: boolean
 }
 
 export interface ProjectMember {
@@ -231,6 +232,8 @@ export interface TimelineProject {
   actualEndDate?: string | null
   progress: number
   overdue: boolean
+  /** 当前用户是否可管理该项目（决定看板上是否显示新建/编辑入口）。 */
+  canManage?: boolean
 }
 
 export interface TimelineMilestone {
@@ -244,8 +247,37 @@ export interface TimelineMilestone {
   owner?: UserRef | null
 }
 
+/** 子项目：挂在项目下、带起止时间的轻量排期项。 */
+export interface SubProject {
+  id: number
+  projectId: number
+  name: string
+  startDate: string
+  endDate: string
+  version: number
+}
+
+export interface TimelineSubProject {
+  id: number
+  name: string
+  startDate: string
+  endDate: string
+  version: number
+}
+
+export interface CreateSubProjectPayload {
+  name: string
+  startDate: string
+  endDate: string
+}
+
+export interface UpdateSubProjectPayload extends CreateSubProjectPayload {
+  version: number
+}
+
 export interface TimelineRow {
   project: TimelineProject
+  subProjects?: TimelineSubProject[]
   milestones: TimelineMilestone[]
 }
 

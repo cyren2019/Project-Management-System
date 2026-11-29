@@ -23,6 +23,7 @@ public class AuditService {
 
     public static final String PROJECT = "PROJECT";
     public static final String MILESTONE = "MILESTONE";
+    public static final String SUBPROJECT = "SUBPROJECT";
     public static final String MEMBER = "MEMBER";
     public static final String ATTACHMENT = "ATTACHMENT";
 

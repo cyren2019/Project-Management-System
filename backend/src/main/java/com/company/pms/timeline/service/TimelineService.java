@@ -1,22 +1,29 @@
 package com.company.pms.timeline.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.company.pms.common.BizException;
 import com.company.pms.common.dto.DictRef;
 import com.company.pms.common.dto.UserRef;
 import com.company.pms.common.enums.DictCategory;
+import com.company.pms.common.enums.ProjectRole;
 import com.company.pms.common.enums.ProjectStatus;
 import com.company.pms.dictionary.domain.DictItem;
 import com.company.pms.dictionary.service.DictionaryService;
 import com.company.pms.milestone.domain.Milestone;
 import com.company.pms.milestone.mapper.MilestoneMapper;
 import com.company.pms.project.domain.Project;
+import com.company.pms.project.domain.ProjectMember;
 import com.company.pms.project.mapper.ProjectMapper;
+import com.company.pms.project.mapper.ProjectMemberMapper;
 import com.company.pms.security.SecurityUtils;
+import com.company.pms.subproject.domain.SubProject;
+import com.company.pms.subproject.mapper.SubProjectMapper;
 import com.company.pms.timeline.dto.TimelineMilestoneDto;
 import com.company.pms.timeline.dto.TimelineProjectDto;
 import com.company.pms.timeline.dto.TimelineRange;
 import com.company.pms.timeline.dto.TimelineResponse;
 import com.company.pms.timeline.dto.TimelineRow;
+import com.company.pms.timeline.dto.TimelineSubProjectDto;
 import com.company.pms.user.domain.User;
 import com.company.pms.user.mapper.UserMapper;
 import java.time.Clock;
@@ -41,10 +48,13 @@ public class TimelineService {
 
     private static final int MAX_PROJECTS = 200;
     private static final int MAX_MILESTONES = 2000;
+    private static final int MAX_SUB_PROJECTS = 2000;
     private static final int MAX_RANGE_DAYS = 1100;
 
     private final ProjectMapper projectMapper;
+    private final ProjectMemberMapper projectMemberMapper;
     private final MilestoneMapper milestoneMapper;
+    private final SubProjectMapper subProjectMapper;
     private final DictionaryService dictionaryService;
     private final UserMapper userMapper;
     private final Clock clock;
@@ -89,6 +99,25 @@ public class TimelineService {
         Map<Long, List<Milestone>> byProject = milestones.stream()
                 .collect(Collectors.groupingBy(Milestone::getProjectId));
 
+        List<SubProject> subProjects = subProjectMapper.findForTimeline(projectIds,
+                MAX_SUB_PROJECTS + 1);
+        boolean truncatedSubProjects = subProjects.size() > MAX_SUB_PROJECTS;
+        if (truncatedSubProjects) {
+            subProjects = subProjects.subList(0, MAX_SUB_PROJECTS);
+        }
+        Map<Long, List<SubProject>> subProjectsByProject = subProjects.stream()
+                .collect(Collectors.groupingBy(SubProject::getProjectId));
+
+        // 一次性取当前用户在这些项目里的角色，避免逐项目查询成员表。
+        Map<Long, ProjectRole> roleByProject = new HashMap<>();
+        if (!user.isGlobalAdmin()) {
+            projectMemberMapper.selectList(new LambdaQueryWrapper<ProjectMember>()
+                            .in(ProjectMember::getProjectId, projectIds)
+                            .eq(ProjectMember::getUserId, user.getId()))
+                    .forEach(member -> roleByProject.put(member.getProjectId(),
+                            ProjectRole.valueOf(member.getProjectRole())));
+        }
+
         Set<Long> userIds = new HashSet<>();
         projects.forEach(p -> {
             if (p.getOwnerId() != null) {
@@ -112,6 +141,9 @@ public class TimelineService {
                     && project.getPlannedEndDate() != null
                     && project.getPlannedEndDate().isBefore(today);
             User owner = users.get(project.getOwnerId());
+            ProjectRole role = roleByProject.get(project.getId());
+            boolean canManage = user.isGlobalAdmin()
+                    || role == ProjectRole.OWNER || role == ProjectRole.MANAGER;
             TimelineProjectDto projectDto = new TimelineProjectDto(
                     project.getId(), project.getName(),
                     type == null ? new DictRef(project.getTypeCode(), project.getTypeCode(), "#6b7280")
@@ -119,7 +151,13 @@ public class TimelineService {
                     project.getStatus(), project.getVisibility(),
                     owner == null ? null : new UserRef(owner.getId(), owner.getDisplayName()),
                     project.getStartDate(), project.getPlannedEndDate(), project.getActualEndDate(),
-                    project.getProgress(), overdue);
+                    project.getProgress(), overdue, canManage);
+
+            List<TimelineSubProjectDto> subProjectDtos = subProjectsByProject
+                    .getOrDefault(project.getId(), List.of()).stream()
+                    .map(sp -> new TimelineSubProjectDto(sp.getId(), sp.getName(),
+                            sp.getStartDate(), sp.getEndDate(), sp.getVersion()))
+                    .toList();
 
             List<TimelineMilestoneDto> milestoneDtos = byProject
                     .getOrDefault(project.getId(), List.of()).stream()
@@ -133,11 +171,12 @@ public class TimelineService {
                                 m.getCompletedDate(),
                                 mOwner == null ? null : new UserRef(mOwner.getId(), mOwner.getDisplayName()));
                     }).toList();
-            rows.add(new TimelineRow(projectDto, milestoneDtos));
+            rows.add(new TimelineRow(projectDto, subProjectDtos, milestoneDtos));
         }
 
         return new TimelineResponse(new TimelineRange(from, to), rows, rows.size(),
-                milestones.size(), truncatedProjects || truncatedMilestones);
+                milestones.size(),
+                truncatedProjects || truncatedMilestones || truncatedSubProjects);
     }
 
     private String trimToNull(String value) {

@@ -18,6 +18,8 @@
       @select-project="onSelectProject"
       @open-project="onOpenProject"
       @toggle-project="onToggleProject"
+      @create-subproject="workspace.openCreateSubProject"
+      @edit-subproject="onEditSubProject"
       @select-milestone="onSelectMilestone"
       @update-range="onUpdateRange"
       @reset-view="workspace.resetView()"
@@ -57,6 +59,7 @@ import { buildBoardRows } from '@/components/timeline/boardRows'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
 import type { ZoomLevel } from '@/components/timeline/timelineMath'
+import type { TimelineSubProject } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -143,6 +146,10 @@ function onSelectProject(projectId: number) {
 
 function onToggleProject(projectId: number) {
   workspace.toggleProject(projectId)
+}
+
+function onEditSubProject(subProject: TimelineSubProject, projectId: number) {
+  workspace.openEditSubProject({ ...subProject, projectId })
 }
 
 function onOpenProject(projectId: number) {
