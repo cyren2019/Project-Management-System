@@ -1,24 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import type { MilestoneSummary, ProjectFolder, ProjectListItem, TimelineRow } from '@/types'
+import type { MilestoneSummary, ProjectListItem, TimelineRow } from '@/types'
 import {
-  FOLDER_ROW_H,
+  GROUP_ROW_H,
   MILESTONE_ROW_H,
+  PROJECT_GROUPS,
   PROJECT_ROW_H,
   SUB_PROJECT_ROW_H,
-  UNGROUPED_KEY,
-  VISIBILITY_ROW_H,
-  VIS_PRIVATE_KEY,
-  VIS_PUBLIC_KEY,
   buildBoardRows,
-  groupProjects,
-  isProjectInView,
+  projectGroupOf,
   rowHeight
 } from './boardRows'
 
-const folders: ProjectFolder[] = [
-  { id: 1, name: 'A 组' },
-  { id: 2, name: 'B 组' }
-]
+const ownerGroup = PROJECT_GROUPS[0].key
+const memberGroup = PROJECT_GROUPS[1].key
+const publicGroup = PROJECT_GROUPS[2].key
 
 function project(overrides: Partial<ProjectListItem> & { id: number }): ProjectListItem {
   return {
@@ -51,64 +46,66 @@ function milestone(overrides: Partial<MilestoneSummary> & { id: number }): Miles
   }
 }
 
+function rowsOf(projects: ProjectListItem[], extra: Partial<Parameters<typeof buildBoardRows>[0]> = {}) {
+  return buildBoardRows({
+    projects,
+    currentUserId: 7,
+    timelineRows: [],
+    expandedProjects: [],
+    milestonesByProject: {},
+    importanceThreshold: 1,
+    ...extra
+  })
+}
+
 describe('boardRows', () => {
-  it('orders folder groups by folder list and puts ungrouped last', () => {
-    const groups = groupProjects([
-      project({ id: 1, folder: { id: 2, name: 'B 组' } }),
-      project({ id: 2 }),
-      project({ id: 3, folder: { id: 1, name: 'A 组' } })
-    ], folders)
-    expect(groups.map((group) => group.key)).toEqual(['1', '2', UNGROUPED_KEY])
-    expect(groups[2].projects.map((item) => item.id)).toEqual([2])
+  it('classifies projects as owner, member or public', () => {
+    const userId = 7
+    expect(projectGroupOf(project({ id: 1, memberRole: 'OWNER' }), userId)).toBe('owner')
+    expect(projectGroupOf(project({ id: 2, memberRole: 'MEMBER' }), userId)).toBe('member')
+    expect(projectGroupOf(project({ id: 3, memberRole: 'VIEWER' }), userId)).toBe('member')
+    expect(projectGroupOf(project({ id: 4 }), userId)).toBe('public')
+    // memberRole 缺省时用负责人 id 兜底。
+    expect(projectGroupOf(project({ id: 5, owner: { id: userId, displayName: '我' } }), userId))
+      .toBe('owner')
+  })
+
+  it('always emits the three fixed groups with counts', () => {
+    const rows = rowsOf([
+      project({ id: 1, memberRole: 'OWNER' }),
+      project({ id: 2, memberRole: 'MEMBER' }),
+      project({ id: 3 })
+    ])
+    expect(rows.map((row) => row.kind)).toEqual([
+      'group', 'project', 'group', 'project', 'group', 'project'
+    ])
+    expect(rows[0]).toMatchObject({ kind: 'group', key: ownerGroup, label: '负责项目', count: 1 })
+    expect(rows[2]).toMatchObject({ kind: 'group', key: memberGroup, label: '参与项目', count: 1 })
+    expect(rows[4]).toMatchObject({ kind: 'group', key: publicGroup, label: '公开项目', count: 1 })
+    expect(rows[1].kind === 'project' && rows[1].path).toEqual([ownerGroup])
+    expect(rows[3].kind === 'project' && rows[3].path).toEqual([memberGroup])
+    expect(rows[5].kind === 'project' && rows[5].path).toEqual([publicGroup])
+  })
+
+  it('keeps empty groups visible when there are projects', () => {
+    const rows = rowsOf([project({ id: 1 })])
+    const groups = rows.filter((row) => row.kind === 'group')
+    expect(groups).toHaveLength(3)
+    expect(groups.map((row) => row.kind === 'group' && row.count)).toEqual([0, 0, 1])
   })
 
   it('sorts projects inside a group by start date then id', () => {
-    const groups = groupProjects([
+    const rows = rowsOf([
       project({ id: 1, startDate: '2026-12-01' }),
       project({ id: 2, startDate: '2026-11-01' }),
       project({ id: 3, startDate: '2026-11-01' })
-    ], [])
-    expect(groups[0].projects.map((item) => item.id)).toEqual([2, 3, 1])
-  })
-
-  it('falls back to ungrouped when the folder no longer exists', () => {
-    const groups = groupProjects([
-      project({ id: 1, folder: { id: 99, name: '已删除' } })
-    ], folders)
-    expect(groups).toHaveLength(1)
-    expect(groups[0].key).toBe(UNGROUPED_KEY)
-  })
-
-  it('emits folder rows only when there is more than one group', () => {
-    const single = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows: [],
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(single.map((row) => row.kind)).toEqual(['project'])
-
-    const grouped = buildBoardRows({
-      projects: [
-        project({ id: 1, folder: { id: 1, name: 'A 组' } }),
-        project({ id: 2, folder: { id: 2, name: 'B 组' } })
-      ],
-      folders,
-      timelineRows: [],
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(grouped.map((row) => row.kind)).toEqual(['folder', 'project', 'folder', 'project'])
+    ])
+    const ids = rows.filter((row) => row.kind === 'project').map((row) => row.kind === 'project' && row.project.id)
+    expect(ids).toEqual([2, 3, 1])
   })
 
   it('inserts milestone rows when a project is expanded and filters by importance', () => {
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows: [],
+    const rows = rowsOf([project({ id: 1 })], {
       expandedProjects: [1],
       milestonesByProject: {
         1: [
@@ -120,28 +117,20 @@ describe('boardRows', () => {
       importanceThreshold: 2,
       today: '2026-11-01'
     })
-    expect(rows.map((row) => row.kind)).toEqual(['project', 'milestone', 'milestone'])
+    expect(rows.map((row) => row.kind)).toEqual([
+      'group', 'group', 'group', 'project', 'milestone', 'milestone'
+    ])
     const milestones = rows.filter((row) => row.kind === 'milestone')
     expect(milestones.map((row) => row.kind === 'milestone' && row.milestone.id)).toEqual([12, 11])
   })
 
   it('emits a loading row while an expanded project has no cached milestones', () => {
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows: [],
-      expandedProjects: [1],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(rows.map((row) => row.kind)).toEqual(['project', 'milestone-loading'])
+    const rows = rowsOf([project({ id: 1 })], { expandedProjects: [1] })
+    expect(rows.slice(3).map((row) => row.kind)).toEqual(['project', 'milestone-loading'])
   })
 
   it('flags overdue pending milestones against the injected today', () => {
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows: [],
+    const rows = rowsOf([project({ id: 1 })], {
       expandedProjects: [1],
       milestonesByProject: {
         1: [
@@ -149,7 +138,6 @@ describe('boardRows', () => {
           milestone({ id: 12, plannedDate: '2026-11-20', status: 'DONE' })
         ]
       },
-      importanceThreshold: 1,
       today: '2026-11-15'
     })
     const milestones = rows.filter((row) => row.kind === 'milestone')
@@ -171,28 +159,13 @@ describe('boardRows', () => {
       },
       milestones: []
     }]
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows,
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(rows[0].kind === 'project' && rows[0].timeline).toBe(timelineRows[0])
+    const rows = rowsOf([project({ id: 1 })], { timelineRows })
+    const projectRow = rows.find((row) => row.kind === 'project')
+    expect(projectRow?.kind === 'project' && projectRow.timeline).toBe(timelineRows[0])
   })
 
   it('adds a load-more row when more pages exist', () => {
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows: [],
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1,
-      hasMore: true,
-      total: 320
-    })
+    const rows = rowsOf([project({ id: 1 })], { hasMore: true, total: 320 })
     expect(rows[rows.length - 1]).toMatchObject({ kind: 'more', shown: 1, total: 320 })
   })
 
@@ -216,16 +189,13 @@ describe('boardRows', () => {
       ],
       milestones: []
     }]
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
+    const rows = rowsOf([project({ id: 1 })], {
       timelineRows,
       expandedProjects: [1],
-      milestonesByProject: { 1: [milestone({ id: 11 })] },
-      importanceThreshold: 1
+      milestonesByProject: { 1: [milestone({ id: 11 })] }
     })
     expect(rows.map((row) => row.kind)).toEqual([
-      'project', 'subproject', 'subproject', 'milestone'
+      'group', 'group', 'group', 'project', 'subproject', 'subproject', 'milestone'
     ])
     const subProjects = rows.filter((row) => row.kind === 'subproject')
     expect(subProjects.map((row) => row.kind === 'subproject' && row.subProject.id))
@@ -251,23 +221,14 @@ describe('boardRows', () => {
       ],
       milestones: []
     }]
-    const rows = buildBoardRows({
-      projects: [project({ id: 1 })],
-      folders: [],
-      timelineRows,
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(rows.map((row) => row.kind)).toEqual(['project'])
+    const rows = rowsOf([project({ id: 1 })], { timelineRows })
+    expect(rows.filter((row) => row.kind === 'subproject')).toHaveLength(0)
   })
 
   it('keeps row heights fixed per kind so panes stay aligned', () => {
     expect(rowHeight({
-      kind: 'visibility', key: 'vis:PUBLIC', label: '公开项目', visibility: 'PUBLIC', count: 1
-    })).toBe(VISIBILITY_ROW_H)
-    expect(rowHeight({ kind: 'folder', key: 'f', label: 'x', count: 1, path: [] }))
-      .toBe(FOLDER_ROW_H)
+      kind: 'group', key: ownerGroup, label: '负责项目', group: 'owner', count: 1
+    })).toBe(GROUP_ROW_H)
     expect(rowHeight({
       kind: 'project', key: 'p', project: project({ id: 1 }), timeline: null, expanded: false, path: []
     })).toBe(PROJECT_ROW_H)
@@ -282,64 +243,7 @@ describe('boardRows', () => {
     })).toBe(MILESTONE_ROW_H)
   })
 
-  it('splits public and private projects into collapsible visibility groups', () => {
-    const rows = buildBoardRows({
-      projects: [
-        project({ id: 1 }),
-        project({ id: 2, visibility: 'PRIVATE' }),
-        project({ id: 3, visibility: 'PRIVATE' })
-      ],
-      folders: [],
-      timelineRows: [],
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(rows.map((row) => row.kind)).toEqual(['visibility', 'project', 'visibility', 'project', 'project'])
-    expect(rows[0]).toMatchObject({ key: VIS_PUBLIC_KEY, label: '公开项目', count: 1 })
-    expect(rows[2]).toMatchObject({ key: VIS_PRIVATE_KEY, label: '私人项目', count: 2 })
-    expect(rows[1].kind === 'project' && rows[1].path).toEqual([VIS_PUBLIC_KEY])
-    expect(rows[3].kind === 'project' && rows[3].path).toEqual([VIS_PRIVATE_KEY])
-  })
-
-  it('nests folders under each visibility group with namespaced keys', () => {
-    const rows = buildBoardRows({
-      projects: [
-        project({ id: 1, folder: { id: 1, name: 'A 组' } }),
-        project({ id: 2, folder: { id: 2, name: 'B 组' } }),
-        project({ id: 3, visibility: 'PRIVATE', folder: { id: 1, name: 'A 组' } })
-      ],
-      folders,
-      timelineRows: [],
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(rows.map((row) => row.kind)).toEqual([
-      'visibility', 'folder', 'project', 'folder', 'project', 'visibility', 'project'
-    ])
-    const publicFolder = rows[1]
-    expect(publicFolder.kind === 'folder' && publicFolder.key).toBe(`${VIS_PUBLIC_KEY}|folder:1`)
-    expect(publicFolder.kind === 'folder' && publicFolder.path).toEqual([VIS_PUBLIC_KEY])
-    const privateFolderless = rows[6]
-    expect(privateFolderless.kind === 'project' && privateFolderless.path).toEqual([VIS_PRIVATE_KEY])
-  })
-
-  it('skips the visibility layer when only one kind exists', () => {
-    const rows = buildBoardRows({
-      projects: [project({ id: 1, visibility: 'PRIVATE' })],
-      folders: [],
-      timelineRows: [],
-      expandedProjects: [],
-      milestonesByProject: {},
-      importanceThreshold: 1
-    })
-    expect(rows.map((row) => row.kind)).toEqual(['project'])
-    expect(rows[0].kind === 'project' && rows[0].path).toEqual([])
-  })
-
-  it('detects whether a project intersects the view range', () => {
-    expect(isProjectInView(project({ id: 1 }), '2026-11-01', '2026-11-30')).toBe(true)
-    expect(isProjectInView(project({ id: 1 }), '2027-01-01', '2027-01-31')).toBe(false)
+  it('returns an empty board when there are no projects', () => {
+    expect(rowsOf([])).toEqual([])
   })
 })

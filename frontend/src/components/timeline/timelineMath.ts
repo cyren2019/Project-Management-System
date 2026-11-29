@@ -6,30 +6,25 @@ import {
   weekdayLabel
 } from '@/utils/date'
 
-/** 表头刻度单位：小时 → 年。由缩放比例（每天像素宽）自动推导。 */
-export type ScaleUnit = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+/** 表头刻度单位：日 → 年。由缩放比例（每天像素宽）自动推导。 */
+export type ScaleUnit = 'day' | 'week' | 'month' | 'year'
 
 /** 表头上层的分组粒度。 */
 export type GroupUnit = 'month' | 'year' | 'decade'
 
-export const SCALE_ORDER: ScaleUnit[] = ['hour', 'day', 'week', 'month', 'quarter', 'year']
+export const SCALE_ORDER: ScaleUnit[] = ['day', 'week', 'month', 'year']
 
 export const SCALE_LABELS: Record<ScaleUnit, string> = {
-  hour: '时',
   day: '日',
   week: '周',
   month: '月',
-  quarter: '季',
   year: '年'
 }
 
-/** 缩放范围：0.6px/天 ≈ 年刻度，1440px/天 = 60px/小时。 */
+/** 缩放范围：0.6px/天 ≈ 年刻度，240px/天为最细的日视图。 */
 export const PX_PER_DAY_MIN = 0.6
-export const PX_PER_DAY_MAX = 1440
+export const PX_PER_DAY_MAX = 240
 export const DEFAULT_PX_PER_DAY = 36
-
-/** 视野内容恒定宽度：缩放同时改变时间跨度，保证横向可滚动、锚点可居中。 */
-export const CONTENT_WIDTH_PX = 2400
 
 /** 单次视野的最大跨度（天），与后端时间轴上限一致。 */
 export const MAX_SPAN_DAYS = 4000
@@ -43,41 +38,33 @@ export interface ZoomPreset {
   pxPerDay: number
 }
 
-/** 六档快捷缩放：像素宽均落在各自刻度单位的可读区间内。 */
+/** 四档快捷缩放：像素宽均落在各自刻度单位的可读区间内。 */
 export const ZOOM_PRESETS: ZoomPreset[] = [
-  { unit: 'hour', label: '时', pxPerDay: 720 },
   { unit: 'day', label: '日', pxPerDay: 36 },
   { unit: 'week', label: '周', pxPerDay: 13 },
   { unit: 'month', label: '月', pxPerDay: 4 },
-  { unit: 'quarter', label: '季', pxPerDay: 1.2 },
   { unit: 'year', label: '年', pxPerDay: 0.7 }
 ]
 
 const LEGACY_ZOOM: Record<string, number> = {
-  hour: 720,
   day: 36,
   week: 13,
   month: 4,
-  quarter: 1.2,
   year: 0.7
 }
 
 const UNIT_DAYS: Record<ScaleUnit, number> = {
-  hour: 1 / 24,
   day: 1,
   week: 7,
   month: 30.4375,
-  quarter: 91.3125,
   year: 365.25
 }
 
 /** 刻度单元的最小可读像素宽。 */
 const MIN_UNIT_WIDTH: Record<ScaleUnit, number> = {
-  hour: 20,
   day: 24,
   week: 48,
   month: 48,
-  quarter: 90,
   year: 48
 }
 
@@ -113,14 +100,65 @@ export function clampPxPerDay(px: number): number {
   return Math.min(PX_PER_DAY_MAX, Math.max(PX_PER_DAY_MIN, px))
 }
 
-/** 缩放对应的视野跨度：内容宽度恒定，缩放越细则跨度越小（最少 3 天，保证今日可居中）。 */
-export function spanDaysForPx(pxPerDay: number): number {
-  return Math.min(MAX_SPAN_DAYS, Math.max(3, Math.round(CONTENT_WIDTH_PX / clampPxPerDay(pxPerDay))))
+export interface ViewWindow {
+  px: number
+  from: string
+  to: string
+  /** 首日被隐藏的比例（0–1），用于亚日精度定位。 */
+  offsetDays: number
 }
 
-/** 让指定跨度铺满内容宽度的缩放值。 */
-export function fitPxPerDay(spanDays: number): number {
-  return clampPxPerDay(CONTENT_WIDTH_PX / Math.max(3, spanDays))
+const DAY_MS = 86_400_000
+
+/** dayjs 对 day 单位的小数会取整，亚日偏移统一按毫秒加减。 */
+function addDaysFraction(date: ReturnType<typeof parseDate>, days: number) {
+  return date.add(days * DAY_MS, 'ms')
+}
+
+/** 窗口起点：日期 + 日内偏移。 */
+function windowStart(view: Pick<ViewWindow, 'from' | 'offsetDays'>) {
+  return addDaysFraction(parseDate(view.from), Math.min(1, Math.max(0, view.offsetDays)))
+}
+
+/**
+ * 由起始时刻生成铺满 width 的窗口。末尾多留缓冲日，拖动/缩放越过日界时不必立刻等接口。
+ * offsetDays 保留亚日精度，避免日期取整导致的缩放/拖动跳动。
+ */
+export function windowFromStart(start: ReturnType<typeof parseDate>, px: number, width: number): ViewWindow {
+  const nextPx = clampPxPerDay(px)
+  const date = start.format('YYYY-MM-DD')
+  const offset = Math.min(0.9999, Math.max(0, start.diff(parseDate(date), 'day', true)))
+  const span = width / nextPx
+  const days = Math.max(2, Math.min(MAX_SPAN_DAYS, Math.ceil(offset + span) + 2))
+  return { px: nextPx, from: date, to: addDays(date, days - 1), offsetDays: offset }
+}
+
+export function buildWindow(from: string, offsetDays: number, px: number, width: number): ViewWindow {
+  return windowFromStart(
+    addDaysFraction(parseDate(from), Math.min(1, Math.max(0, offsetDays))), px, width)
+}
+
+/** 缩放：保持 anchorX（图表内像素）处的日期时间不动，缩放中心即鼠标中心。 */
+export function zoomWindow(view: ViewWindow, nextPx: number, width: number,
+                           anchorX: number): ViewWindow {
+  const start = windowStart(view)
+  const x = Math.max(0, anchorX)
+  const pointer = addDaysFraction(start, x / view.px)
+  const next = clampPxPerDay(nextPx)
+  return windowFromStart(addDaysFraction(pointer, -x / next), next, width)
+}
+
+/** 平移：窗口跟随鼠标横向拖动 dx 像素。 */
+export function panWindow(view: ViewWindow, dxPx: number, width: number): ViewWindow {
+  return windowFromStart(addDaysFraction(windowStart(view), -dxPx / view.px), view.px, width)
+}
+
+/** 让某天的 fraction（0–1，日中线=0.5）落在窗口正中。 */
+export function centerWindowOn(date: string, fraction: number, px: number,
+                               width: number): ViewWindow {
+  const nextPx = clampPxPerDay(px)
+  const center = addDaysFraction(parseDate(date), fraction)
+  return windowFromStart(addDaysFraction(center, -(width / nextPx / 2)), nextPx, width)
 }
 
 /** 兼容旧 URL（zoom=week）与新的数值缩放。 */
@@ -252,7 +290,7 @@ export function buildDecadeGroups(viewStart: string, viewEnd: string, dayWidth: 
   return groups
 }
 
-/** 表头上层分组：时/日/周按月，月/季按年，年按十年。 */
+/** 表头上层分组：日/周按月，月按年，年按十年。 */
 export function buildTopGroups(viewStart: string, viewEnd: string, dayWidth: number,
                                unit: GroupUnit): MonthGroup[] {
   if (unit === 'decade') {
@@ -267,7 +305,7 @@ export function topGroupUnit(scale: ScaleUnit): GroupUnit {
   if (scale === 'year') {
     return 'decade'
   }
-  return scale === 'month' || scale === 'quarter' ? 'year' : 'month'
+  return scale === 'month' ? 'year' : 'month'
 }
 
 export function buildDayTicks(viewStart: string, viewEnd: string, dayWidth: number,
@@ -285,31 +323,6 @@ export function buildDayTicks(viewStart: string, viewEnd: string, dayWidth: numb
       isWeekend: isWeekend(date),
       isToday: date === today
     })
-  }
-  return ticks
-}
-
-export function buildHourTicks(viewStart: string, viewEnd: string, dayWidth: number,
-                               today?: string): Tick[] {
-  const ticks: Tick[] = []
-  const start = parseDate(viewStart).startOf('day')
-  const end = parseDate(viewEnd).endOf('day')
-  const width = dayWidth / 24
-  let cursor = start
-  let index = 0
-  while (cursor.isBefore(end)) {
-    const date = cursor.format('YYYY-MM-DD')
-    const hour = cursor.hour()
-    ticks.push({
-      key: `${date}T${String(hour).padStart(2, '0')}`,
-      label: String(hour).padStart(2, '0'),
-      subLabel: hour === 0 ? `${cursor.month() + 1}/${cursor.date()}` : undefined,
-      left: index * width,
-      width,
-      isToday: date === today
-    })
-    cursor = cursor.add(1, 'hour')
-    index += 1
   }
   return ticks
 }
@@ -362,32 +375,6 @@ export function buildMonthTicks(viewStart: string, viewEnd: string, dayWidth: nu
   return ticks
 }
 
-export function buildQuarterTicks(viewStart: string, viewEnd: string, dayWidth: number,
-                                  today?: string): Tick[] {
-  const ticks: Tick[] = []
-  const start = parseDate(viewStart)
-  const end = parseDate(viewEnd)
-  let cursor = start.startOf('month').subtract(start.month() % 3, 'month')
-  while (cursor.isBefore(end) || cursor.isSame(end, 'day')) {
-    const quarter = Math.floor(cursor.month() / 3) + 1
-    const quarterStart = cursor.isBefore(start) ? start : cursor
-    const quarterEnd = cursor.add(2, 'month').endOf('month').isAfter(end)
-      ? end
-      : cursor.add(2, 'month').endOf('month')
-    ticks.push({
-      key: `${cursor.year()}-Q${quarter}`,
-      label: `Q${quarter}`,
-      subLabel: `${cursor.year()}`,
-      left: diffDays(quarterStart.format('YYYY-MM-DD'), viewStart) * dayWidth,
-      width: (diffDays(quarterEnd.format('YYYY-MM-DD'), quarterStart.format('YYYY-MM-DD')) + 1) * dayWidth,
-      isToday: !!today && !parseDate(today).isBefore(quarterStart, 'day')
-        && !parseDate(today).isAfter(quarterEnd, 'day')
-    })
-    cursor = cursor.add(3, 'month')
-  }
-  return ticks
-}
-
 export function buildYearTicks(viewStart: string, viewEnd: string, dayWidth: number,
                                today?: string): Tick[] {
   const ticks: Tick[] = []
@@ -413,26 +400,20 @@ export function buildYearTicks(viewStart: string, viewEnd: string, dayWidth: num
 export function buildTicks(viewStart: string, viewEnd: string, scale: ScaleUnit, dayWidth: number,
                            today?: string): Tick[] {
   switch (scale) {
-    case 'hour':
-      return buildHourTicks(viewStart, viewEnd, dayWidth, today)
     case 'day':
       return buildDayTicks(viewStart, viewEnd, dayWidth, today)
     case 'week':
       return buildWeekTicks(viewStart, viewEnd, dayWidth, today)
     case 'month':
       return buildMonthTicks(viewStart, viewEnd, dayWidth, today)
-    case 'quarter':
-      return buildQuarterTicks(viewStart, viewEnd, dayWidth, today)
     default:
       return buildYearTicks(viewStart, viewEnd, dayWidth, today)
   }
 }
 
-/** 网格竖线间距：时/日/周为等距；月及以上由 tick 左边界逐条绘制。 */
+/** 网格竖线间距：日/周为等距；月及以上由 tick 左边界逐条绘制。 */
 export function gridStepFor(scale: ScaleUnit, dayWidth: number): number | null {
   switch (scale) {
-    case 'hour':
-      return dayWidth / 24
     case 'day':
       return dayWidth
     case 'week':

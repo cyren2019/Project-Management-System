@@ -357,14 +357,28 @@ public class ProjectService {
                 .collect(Collectors.toMap(DictItem::getCode, Function.identity(), (a, b) -> a));
         LocalDate today = LocalDate.now(clock);
         Map<Long, String> folderNames = loadFolderNames(projects);
+        Map<Long, String> memberRoles = loadMemberRoles(projects);
         return projects.stream().map(p -> new ProjectListItemDto(
                 p.getId(), p.getName(), p.getDescription(), typeRef(p.getTypeCode(), types),
                 p.getStatus(), p.getVisibility(),
                 new UserRef(p.getOwnerId(), displayName(owners.get(p.getOwnerId()))),
+                memberRoles.get(p.getId()),
                 p.getStartDate(), p.getPlannedEndDate(), p.getActualEndDate(),
                 p.getProgress(), p.getMilestoneTotal(), p.getMilestoneDone(),
                 isOverdue(p, today), folderRef(p, folderNames), tagsOf(p),
                 p.getCreatedAt())).toList();
+    }
+
+    /** 当前登录用户在各项目中的角色，用于前端「负责 / 参与 / 公开」分类。 */
+    private Map<Long, String> loadMemberRoles(List<Project> projects) {
+        Long userId = SecurityUtils.currentUser().getId();
+        List<Long> projectIds = projects.stream().map(Project::getId).toList();
+        return projectMemberMapper.selectList(new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getUserId, userId)
+                        .in(ProjectMember::getProjectId, projectIds))
+                .stream()
+                .collect(Collectors.toMap(ProjectMember::getProjectId, ProjectMember::getProjectRole,
+                        (a, b) -> a));
     }
 
     private Map<Long, String> loadFolderNames(List<Project> projects) {

@@ -139,6 +139,8 @@ export interface ProjectListItem {
   status: ProjectStatus
   visibility: ProjectVisibility
   owner?: UserRef | null
+  /** 当前登录用户在该项目中的角色；非成员为 null。 */
+  memberRole?: ProjectRole | null
   startDate: string
   plannedEndDate: string
   actualEndDate?: string | null

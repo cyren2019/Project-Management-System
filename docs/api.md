@@ -42,7 +42,7 @@
 - `PATCH /projects/{id}/members/{userId}` 管理；Body `{ projectRole, currentPassword? }`（修改自己的角色时必须带 `currentPassword`）
 - `DELETE /projects/{id}/members/{userId}` 管理
 
-项目响应包含 `permissions`，前端据此显示按钮；服务端仍会独立校验。
+项目响应包含 `permissions`，前端据此显示按钮；服务端仍会独立校验。项目列表项包含当前用户的 `memberRole`（OWNER/MANAGER/MEMBER/VIEWER，非成员为 `null`），前端据此把项目归入「负责项目 / 参与项目 / 公开项目」。
 
 ## 项目转让申请
 
@@ -142,7 +142,7 @@ V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER
 
 `GET /timeline?from=YYYY-MM-DD&to=YYYY-MM-DD&keyword=&type=&status=&filterFrom=&filterTo=`
 
-返回 `rows[].project`（含 `canManage`）、`rows[].subProjects` 与 `rows[].milestones`，节点仅含视野内；子项目返回可见项目的全部区间，由前端按视野裁剪。上限 200 项目 / 2000 节点 / 2000 子项目，`truncated` 标记截断。视野跨度上限 4200 天（约 11 年，对应前端小时～年连续缩放的视野上限），超出返回 400。
+返回 `rows[].project`（含 `canManage`）、`rows[].subProjects` 与 `rows[].milestones`，节点仅含视野内；子项目返回可见项目的全部区间，由前端按视野裁剪。上限 200 项目 / 2000 节点 / 2000 子项目，`truncated` 标记截断。视野跨度上限 4200 天（约 11 年，对应前端日～年连续缩放的视野上限），超出返回 400。
 
 ## 通知
 

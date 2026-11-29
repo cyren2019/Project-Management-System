@@ -29,7 +29,7 @@
       </el-button-group>
 
       <el-button size="small" @click="centerToday">今天</el-button>
-      <el-button size="small" @click="$emit('reset-view')">重置视野</el-button>
+      <el-button size="small" @click="resetView">重置视野</el-button>
 
       <div class="tl-importance">
         <span>重要性 ≥ {{ importanceThreshold }}</span>
@@ -58,7 +58,17 @@
       <span class="toolbar-meta">共 {{ projectCount }} 个项目 · {{ milestoneCount }} 个节点</span>
     </div>
 
-    <div ref="scrollEl" class="board-scroll" v-loading="loading">
+    <div
+      ref="scrollEl"
+      class="board-scroll"
+      :class="{ panning: isPanning }"
+      v-loading="loading"
+      @pointerdown="onPanDown"
+      @pointermove="onPanMove"
+      @pointerup="onPanUp"
+      @pointercancel="onPanUp"
+      @click.capture="onClickCapture"
+    >
       <div class="board" :style="{ width: `${leftWidth + timelineWidth}px` }">
         <div class="board-head">
           <div class="corner" :style="leftStyle">
@@ -70,7 +80,7 @@
               @pointerdown="startResize"
             />
           </div>
-          <div class="head-track" :style="{ width: `${timelineWidth}px` }">
+          <div class="head-track" :style="headTrackStyle">
             <div class="tier-row">
               <div
                 v-for="group in topGroups"
@@ -88,7 +98,7 @@
                 class="tick"
                 :class="{
                   weekend: tick.isWeekend,
-                  today: tick.isToday && (scaleUnit === 'day' || scaleUnit === 'hour')
+                  today: tick.isToday && scaleUnit === 'day'
                 }"
                 :style="{ left: `${tick.left}px`, width: `${tick.width}px` }"
               >
@@ -126,19 +136,11 @@
           @dblclick="onRowDblClick(layout.row)"
         >
           <div class="cell" :style="leftStyle">
-            <template v-if="layout.row.kind === 'visibility'">
+            <template v-if="layout.row.kind === 'group'">
               <el-icon class="folder-caret" :class="{ collapsed: isGroupCollapsed(layout.row.key) }">
                 <ArrowDown />
               </el-icon>
-              <el-icon v-if="layout.row.visibility === 'PRIVATE'" class="vis-icon"><Lock /></el-icon>
-              <span class="folder-name">{{ layout.row.label }}</span>
-              <span class="folder-count">{{ layout.row.count }}</span>
-            </template>
-
-            <template v-else-if="layout.row.kind === 'folder'">
-              <el-icon class="folder-caret" :class="{ collapsed: isGroupCollapsed(layout.row.key) }">
-                <ArrowDown />
-              </el-icon>
+              <span class="group-dot" :class="layout.row.group" />
               <span class="folder-name">{{ layout.row.label }}</span>
               <span class="folder-count">{{ layout.row.count }}</span>
             </template>
@@ -359,28 +361,34 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, EditPen, Grid, Lock, Minus, Plus } from '@element-plus/icons-vue'
+import { ArrowDown, EditPen, Grid, Minus, Plus } from '@element-plus/icons-vue'
 import type { TimelineRow, TimelineSubProject } from '@/types'
 import { rowHeight, type BoardRow } from './boardRows'
 import {
+  DEFAULT_PX_PER_DAY,
   SCALE_LABELS,
   ZOOM_PRESETS,
   buildTicks,
   buildTopGroups,
+  buildWindow,
+  centerWindowOn,
   clampPxPerDay,
   clipBar,
   dateToX,
   gridStepFor,
+  panWindow,
   pxFromSlider,
   sliderFromPx,
   topGroupUnit,
   unitFor,
   weekendOffset,
+  zoomWindow,
   type ClippedBar,
   type ScaleUnit,
+  type ViewWindow,
   type ZoomPreset
 } from './timelineMath'
-import { addDays, diffDays, parseDate, todayString } from '@/utils/date'
+import { addDays, parseDate, todayString } from '@/utils/date'
 import {
   MILESTONE_STATUS_LABELS,
   PROJECT_STATUS_LABELS,
@@ -396,6 +404,8 @@ const props = defineProps<{
   viewFrom: string
   viewTo: string
   pxPerDay: number
+  offsetDays: number
+  hasUrlView: boolean
   selectedProjectId: number | null
   selectedMilestoneId: number | null
   importanceThreshold: number
@@ -410,9 +420,7 @@ const emit = defineEmits<{
   (e: 'create-subproject', projectId: number): void
   (e: 'edit-subproject', subProject: TimelineSubProject, projectId: number): void
   (e: 'select-milestone', id: number, projectId: number): void
-  (e: 'reset-view'): void
-  (e: 'center-today'): void
-  (e: 'zoom', payload: { px: number; anchor: string }): void
+  (e: 'window', view: ViewWindow): void
   (e: 'update:importance', value: number): void
   (e: 'load-more'): void
   (e: 'toggle-node-cards'): void
@@ -422,13 +430,14 @@ const scrollEl = ref<HTMLElement | null>(null)
 const today = ref(todayString())
 const containerWidth = ref(0)
 const isResizing = ref(false)
+const isPanning = ref(false)
 const collapsedGroups = ref<string[]>([])
 const hover = ref<{ x: number; y: number; title: string; lines: string[] } | null>(null)
-/** 缩放后待回填的锚点：保持鼠标（或视野中心）所指日期不跳动。 */
-let pendingScroll: { anchor: string; frac: number; offsetX: number } | null = null
 
 let resizeObserver: ResizeObserver | null = null
 let dayTimer: number | undefined
+let panState: { pointerId: number; startX: number; view: ViewWindow; moved: boolean } | null = null
+let suppressClick = false
 
 function readLeftWidth(): number | null {
   try {
@@ -455,14 +464,29 @@ const leftStyle = computed(() => ({
   flex: `0 0 ${leftWidth.value}px`
 }))
 
+/** 图表可视宽度：左列以外的区域，行内不再出现横向滚动条。 */
+const chartWidth = computed(() => Math.max(200, containerWidth.value - leftWidth.value))
+
 const dayWidth = computed(() => props.pxPerDay)
 const spanDays = computed(() =>
   Math.max(1, parseDate(props.viewTo).diff(parseDate(props.viewFrom), 'day') + 1))
 const scaleUnit = computed<ScaleUnit>(() => unitFor(props.pxPerDay, spanDays.value))
 const scaleLabel = computed(() => SCALE_LABELS[scaleUnit.value])
 const sliderValue = computed(() => sliderFromPx(props.pxPerDay))
+const offsetPx = computed(() => props.offsetDays * dayWidth.value)
+const currentWindow = computed<ViewWindow>(() => ({
+  px: props.pxPerDay,
+  from: props.viewFrom,
+  to: props.viewTo,
+  offsetDays: props.offsetDays
+}))
+const viewTransform = computed(() => `translateX(${-offsetPx.value}px)`)
 
 const timelineWidth = computed(() => spanDays.value * dayWidth.value)
+const headTrackStyle = computed(() => ({
+  width: `${timelineWidth.value}px`,
+  transform: viewTransform.value
+}))
 
 const topGroups = computed(() =>
   buildTopGroups(props.viewFrom, props.viewTo, dayWidth.value, topGroupUnit(scaleUnit.value)))
@@ -481,15 +505,17 @@ const weekendOffsetPx = computed(() => weekendOffset(props.viewFrom, dayWidth.va
 
 const trackStyle = computed(() => {
   const width = `${timelineWidth.value}px`
+  const transform = viewTransform.value
   if (gridStep.value == null) {
-    return { width }
+    return { width, transform }
   }
   const dw = dayWidth.value
   const style: Record<string, string> = {
     width,
+    transform,
     '--grid-step': `${gridStep.value}px`
   }
-  if (scaleUnit.value === 'day' || scaleUnit.value === 'hour') {
+  if (scaleUnit.value === 'day') {
     style.backgroundImage =
       `linear-gradient(to right, var(--pms-weekend) 0, var(--pms-weekend) ${dw * 2}px, transparent ${dw * 2}px)`
     style.backgroundSize = `${dw * 7}px 100%`
@@ -503,14 +529,13 @@ const todayInView = computed(() =>
   !parseDate(today.value).isBefore(parseDate(props.viewFrom))
   && !parseDate(today.value).isAfter(parseDate(props.viewTo)))
 
-const todayLeft = computed(() => {
-  const base = dateToX(today.value, props.viewFrom, dayWidth.value)
-  if (scaleUnit.value === 'hour') {
-    const now = new Date()
-    return base + ((now.getHours() + now.getMinutes() / 60) / 24) * dayWidth.value
-  }
-  return base + dayWidth.value / 2
-})
+/** 今日线落在日中线。 */
+function todayFraction(): number {
+  return 0.5
+}
+
+const todayLeft = computed(() =>
+  dateToX(today.value, props.viewFrom, dayWidth.value) + todayFraction() * dayWidth.value)
 
 const projectCount = computed(() =>
   props.rows.reduce((count, row) => (row.kind === 'project' ? count + 1 : count), 0))
@@ -526,7 +551,7 @@ const visibleRows = computed<BoardRow[]>(() => {
   }
   const collapsed = new Set(collapsedGroups.value)
   return props.rows.filter((row) => {
-    if (row.kind === 'visibility' || row.kind === 'more') {
+    if (row.kind === 'group' || row.kind === 'more') {
       return true
     }
     return !row.path.some((key) => collapsed.has(key))
@@ -673,7 +698,8 @@ const gridOverlayStyle = computed(() => ({
   left: `${leftWidth.value}px`,
   top: `${HEADER_HEIGHT}px`,
   width: `${timelineWidth.value}px`,
-  height: `${layoutRows.value.reduce((sum, layout) => sum + layout.height, 0)}px`
+  height: `${layoutRows.value.reduce((sum, layout) => sum + layout.height, 0)}px`,
+  transform: viewTransform.value
 }))
 
 function barTrackColor(color?: string | null): string {
@@ -692,8 +718,7 @@ function toggleGroup(key: string) {
 
 function rowClass(row: BoardRow) {
   return {
-    'brow-visibility': row.kind === 'visibility',
-    'brow-folder': row.kind === 'folder',
+    'brow-group': row.kind === 'group',
     'brow-project': row.kind === 'project',
     'brow-subproject': row.kind === 'subproject',
     'can-edit': row.kind === 'subproject' && row.canManage,
@@ -714,7 +739,7 @@ function onRowClick(row: BoardRow) {
     }
   } else if (row.kind === 'milestone') {
     emit('select-milestone', row.milestone.id, row.projectId)
-  } else if (row.kind === 'visibility' || row.kind === 'folder') {
+  } else if (row.kind === 'group') {
     toggleGroup(row.key)
   } else if (row.kind === 'more') {
     emit('load-more')
@@ -741,47 +766,47 @@ function onImportance(value: number | number[]) {
   emit('update:importance', Array.isArray(value) ? value[0] : value)
 }
 
-function chartViewport(el: HTMLElement): number {
-  return Math.max(120, el.clientWidth - leftWidth.value)
+function sameWindow(a: ViewWindow, b: ViewWindow): boolean {
+  return Math.abs(a.px - b.px) < 0.001
+    && a.from === b.from
+    && a.to === b.to
+    && Math.abs(a.offsetDays - b.offsetDays) < 0.0001
 }
 
-/** 可见图表区域中心对应的日期，作为滑块/按钮缩放的锚点。 */
-function centerAnchor(): { anchor: string; frac: number } {
-  const el = scrollEl.value
-  if (!el) {
-    return { anchor: props.viewFrom, frac: 0 }
+function commitWindow(next: ViewWindow) {
+  if (chartWidth.value < 100 || sameWindow(next, currentWindow.value)) {
+    return
   }
-  const days = Math.max(0, (el.scrollLeft + chartViewport(el) / 2) / dayWidth.value)
-  const base = Math.floor(days)
-  return { anchor: addDays(props.viewFrom, base), frac: days - base }
+  emit('window', next)
 }
 
-/** 缩放只上报「目标比例 + 锚点日期」，视野跨度由 store 按比例重算。 */
-function emitZoom(px: number, anchor: string, frac: number, offsetX: number) {
-  const next = clampPxPerDay(px)
-  if (Math.abs(next - props.pxPerDay) < 0.001) {
+/** 视口/左列宽度变化时重新铺满，起点保持不动。 */
+function fitWindow() {
+  if (chartWidth.value < 100) {
     return
   }
-  pendingScroll = { anchor, frac, offsetX }
-  emit('zoom', { px: next, anchor })
-  void nextTick(() => requestAnimationFrame(applyPendingScroll))
+  commitWindow(buildWindow(props.viewFrom, props.offsetDays, props.pxPerDay, chartWidth.value))
 }
 
-function applyPendingScroll() {
-  if (!pendingScroll) {
+/** 以图表内 anchorX 像素处为锚点缩放（不改变该处的日期时间）。 */
+function zoomAt(nextPx: number, anchorX: number) {
+  if (chartWidth.value < 100) {
     return
   }
-  const { anchor, frac, offsetX } = pendingScroll
-  pendingScroll = null
-  const el = scrollEl.value
-  if (!el) {
-    return
-  }
-  const viewport = chartViewport(el)
-  // 用锚点在「新视野」中的实际位置回填，避免按范围中心推算带来的半天漂移。
-  const anchorLeft = diffDays(anchor, props.viewFrom) * dayWidth.value + frac * dayWidth.value
-  const target = anchorLeft - viewport / 2 - offsetX
-  el.scrollTo({ left: Math.max(0, Math.min(target, el.scrollWidth - el.clientWidth)) })
+  commitWindow(zoomWindow(currentWindow.value, nextPx, chartWidth.value, anchorX))
+}
+
+function onSliderInput(value: number | number[]) {
+  const raw = Array.isArray(value) ? value[0] : value
+  zoomAt(pxFromSlider(raw), chartWidth.value / 2)
+}
+
+function stepZoom(factor: number) {
+  zoomAt(props.pxPerDay * factor, chartWidth.value / 2)
+}
+
+function choosePreset(preset: ZoomPreset) {
+  zoomAt(preset.pxPerDay, chartWidth.value / 2)
 }
 
 function onWheel(event: WheelEvent) {
@@ -806,34 +831,68 @@ function onWheel(event: WheelEvent) {
   }
   event.preventDefault()
   if (overLeft) {
-    // 左列上缩放没有「鼠标指向的时间」，以图表中心为锚点。
-    const center = centerAnchor()
-    emitZoom(next, center.anchor, center.frac, 0)
+    zoomAt(next, chartWidth.value / 2)
     return
   }
   const rect = el.getBoundingClientRect()
-  const viewport = chartViewport(el)
-  const pointerOffset = event.clientX - rect.left - leftWidth.value
-  const offsetX = Math.min(viewport / 2, Math.max(-viewport / 2, pointerOffset - viewport / 2))
-  const days = Math.max(0, (el.scrollLeft + pointerOffset) / dayWidth.value)
-  const base = Math.floor(days)
-  emitZoom(next, addDays(props.viewFrom, base), days - base, offsetX)
+  const anchorX = Math.min(chartWidth.value,
+    Math.max(0, event.clientX - rect.left - leftWidth.value))
+  zoomAt(next, anchorX)
 }
 
-function onSliderInput(value: number | number[]) {
-  const raw = Array.isArray(value) ? value[0] : value
-  const { anchor, frac } = centerAnchor()
-  emitZoom(pxFromSlider(raw), anchor, frac, 0)
+function onPanDown(event: PointerEvent) {
+  if (event.button !== 0 || chartWidth.value < 100) {
+    return
+  }
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.cell, .corner, .resizer, button, a, input, textarea, .el-slider')) {
+    return
+  }
+  panState = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    view: { ...currentWindow.value },
+    moved: false
+  }
+  scrollEl.value?.setPointerCapture(event.pointerId)
 }
 
-function stepZoom(factor: number) {
-  const { anchor, frac } = centerAnchor()
-  emitZoom(props.pxPerDay * factor, anchor, frac, 0)
+function onPanMove(event: PointerEvent) {
+  if (!panState || event.pointerId !== panState.pointerId) {
+    return
+  }
+  const dx = event.clientX - panState.startX
+  if (!panState.moved && Math.abs(dx) < 4) {
+    return
+  }
+  panState.moved = true
+  isPanning.value = true
+  commitWindow(panWindow(panState.view, dx, chartWidth.value))
 }
 
-function choosePreset(preset: ZoomPreset) {
-  const { anchor, frac } = centerAnchor()
-  emitZoom(preset.pxPerDay, anchor, frac, 0)
+function onPanUp(event: PointerEvent) {
+  if (!panState || event.pointerId !== panState.pointerId) {
+    return
+  }
+  if (panState.moved) {
+    suppressClick = true
+    window.setTimeout(() => { suppressClick = false }, 300)
+  }
+  panState = null
+  isPanning.value = false
+  try {
+    scrollEl.value?.releasePointerCapture(event.pointerId)
+  } catch {
+    // 指针已释放，忽略
+  }
+}
+
+function onClickCapture(event: MouseEvent) {
+  if (suppressClick) {
+    event.preventDefault()
+    event.stopPropagation()
+    suppressClick = false
+  }
 }
 
 function showProjectHover(event: MouseEvent, row: BoardRow) {
@@ -870,21 +929,14 @@ function placeHover(event: MouseEvent, title: string, lines: string[]) {
   hover.value = { x, y, title, lines }
 }
 
-/** 今天：保持缩放与跨度不变，把今日置于图表区正中央。 */
+/** 今天：保持缩放不变，把今日（小时刻度按当前时刻）置于图表区正中央。 */
 function centerToday() {
-  emit('center-today')
-  void nextTick(() => requestAnimationFrame(() => {
-    const el = scrollEl.value
-    if (!el) {
-      return
-    }
-    const viewport = chartViewport(el)
-    // 以今日线的真实位置居中（小时刻度下今日线含当前时刻，不一定是范围中心）。
-    el.scrollTo({
-      left: Math.max(0, todayLeft.value - viewport / 2),
-      behavior: 'smooth'
-    })
-  }))
+  commitWindow(centerWindowOn(today.value, todayFraction(), props.pxPerDay, chartWidth.value))
+}
+
+/** 重置视野：恢复默认日刻度并以今日居中。 */
+function resetView() {
+  commitWindow(centerWindowOn(today.value, 0.5, DEFAULT_PX_PER_DAY, chartWidth.value))
 }
 
 function startResize(event: PointerEvent) {
@@ -916,13 +968,10 @@ function startResize(event: PointerEvent) {
   target.addEventListener('pointercancel', finish)
 }
 
-watch(() => [props.viewFrom, props.viewTo] as const, () => {
-  void nextTick(() => {
-    const el = scrollEl.value
-    if (el && el.scrollLeft > el.scrollWidth - el.clientWidth) {
-      el.scrollLeft = Math.max(0, el.scrollWidth - el.clientWidth)
-    }
-  })
+watch(chartWidth, (width, previous) => {
+  if (width >= 100 && previous >= 100 && Math.abs(width - previous) >= 2) {
+    fitWindow()
+  }
 })
 
 function onWheelListener(event: WheelEvent) {
@@ -945,14 +994,13 @@ onMounted(() => {
     today.value = todayString()
   }, 60_000)
 
-  // 初始视野：今日居中（范围为缩放推导的跨度）。
+  // 初始视野：URL 带视野时按视口重铺；否则今日居中。
   void nextTick(() => {
-    const el = scrollEl.value
-    if (!el) {
-      return
+    if (props.hasUrlView) {
+      fitWindow()
+    } else {
+      centerToday()
     }
-    const viewport = chartViewport(el)
-    el.scrollLeft = Math.max(0, todayLeft.value - viewport / 2)
   })
 })
 
@@ -1095,8 +1143,16 @@ onBeforeUnmount(() => {
 .board-scroll {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  /* 视野始终铺满宽度：不出现横向滚动条，横向浏览用拖动/缩放。 */
+  overflow-x: hidden;
+  overflow-y: auto;
   background: var(--pms-surface-2);
+  cursor: grab;
+}
+
+.board-scroll.panning {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .board {
@@ -1315,8 +1371,8 @@ onBeforeUnmount(() => {
   background-color: var(--pms-primary-soft);
 }
 
-/* 可见性分组行（公开 / 私人） */
-.brow-visibility .cell {
+/* 项目分类行：负责 / 参与 / 公开 */
+.brow-group .cell {
   flex-direction: row;
   align-items: center;
   gap: 6px;
@@ -1328,34 +1384,31 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.brow-visibility:hover .cell {
+.brow-group:hover .cell {
   background: var(--pms-border);
 }
 
-.brow-visibility .track {
+.brow-group .track {
   background-color: var(--pms-fill);
 }
 
-.vis-icon {
-  font-size: 13px;
-  color: var(--pms-muted);
+.group-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
 }
 
-/* 目录行 */
-.brow-folder .cell {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px;
-  background: var(--pms-fill-soft);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pms-text-secondary);
-  cursor: pointer;
+.group-dot.owner {
+  background: var(--pms-primary);
 }
 
-.brow-folder:hover .cell {
-  background: var(--pms-fill);
+.group-dot.member {
+  background: var(--pms-success);
+}
+
+.group-dot.public {
+  background: var(--pms-muted-light);
 }
 
 .folder-caret {

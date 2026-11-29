@@ -12,6 +12,8 @@
       :view-from="workspace.viewFrom"
       :view-to="workspace.viewTo"
       :px-per-day="workspace.pxPerDay"
+      :offset-days="workspace.offsetDays"
+      :has-url-view="workspace.hasUrlView"
       :selected-project-id="workspace.selectedProjectId"
       :selected-milestone-id="workspace.selectedMilestoneId"
       :importance-threshold="workspace.importanceThreshold"
@@ -23,9 +25,7 @@
       @create-subproject="workspace.openCreateSubProject"
       @edit-subproject="onEditSubProject"
       @select-milestone="onSelectMilestone"
-      @reset-view="workspace.resetView()"
-      @center-today="workspace.centerOnToday()"
-      @zoom="onZoom"
+      @window="workspace.applyWindow"
       @update:importance="onThresholdChange"
       @load-more="workspace.loadMoreProjects"
       @toggle-node-cards="workspace.toggleNodeCards"
@@ -61,23 +61,28 @@ import MilestoneDrawer from '@/components/milestones/MilestoneDrawer.vue'
 import { buildBoardRows } from '@/components/timeline/boardRows'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
+import { useAuthStore } from '@/stores/auth'
 import type { TimelineSubProject } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 const workspace = useWorkspaceStore()
 const dictionaries = useDictionaryStore()
+const auth = useAuthStore()
+
+// 首屏先按 URL 恢复视野，避免子组件 mount 的视口适配被稍后的异步 hydrate 覆盖。
+workspace.hydrateFromQuery(route.query)
 
 let hydrating = false
 let reloadTimer: number | undefined
 let timelineTimer: number | undefined
 let urlTimer: number | undefined
-let writtenQuery: Record<string, string> | null = null
+const writtenQueries = new Map<string, number>()
 
 /** 左侧信息列与右侧轨道共用同一份行数据，行高和对齐由 boardRows 保证。 */
 const boardRows = computed(() => buildBoardRows({
   projects: workspace.projects,
-  folders: workspace.folders,
+  currentUserId: auth.user?.id ?? null,
   timelineRows: workspace.timeline?.rows ?? [],
   expandedProjects: workspace.expandedProjects,
   milestonesByProject: workspace.milestonesCache,
@@ -107,10 +112,19 @@ function syncUrl() {
   }
   urlTimer = window.setTimeout(() => {
     urlTimer = undefined
-    // 连续缩放时 URL 落盘晚于状态；记录写入值，避免路由回写把新视野拉回旧值。
-    writtenQuery = query
-    void router.replace({ query }).catch(() => { writtenQuery = null })
-  }, 200)
+    // 连续缩放/拖动时 URL 落盘晚于状态；记住所有自己写入的查询，
+    // 避免路由回写（含乱序落地）把新视野拉回旧值。
+    const now = Date.now()
+    for (const [key, at] of writtenQueries) {
+      if (now - at > 5000) {
+        writtenQueries.delete(key)
+      }
+    }
+    writtenQueries.set(normalizeQuery(query), now)
+    void router.replace({ query }).catch(() => {
+      writtenQueries.delete(normalizeQuery(query))
+    })
+  }, 300)
 }
 
 function scheduleReload() {
@@ -179,10 +193,6 @@ function onSelectMilestoneFromCard(milestoneId: number) {
     .catch(() => ElMessage.error('节点不存在或无权查看'))
 }
 
-function onZoom(payload: { px: number; anchor: string }) {
-  workspace.setZoomPx(payload.px, payload.anchor)
-}
-
 function onThresholdChange(value: number) {
   workspace.importanceThreshold = value
 }
@@ -226,13 +236,15 @@ watch(
     if (hydrating) {
       return
     }
-    if (normalizeQuery(query) === normalizeQuery(workspace.buildQuery())) {
-      writtenQuery = null
+    const key = normalizeQuery(query)
+    if (key === normalizeQuery(workspace.buildQuery())) {
+      writtenQueries.delete(key)
       return
     }
-    // 自己写入的 URL：忽略，避免缩放期间把刚更新的视野回滚。
-    if (writtenQuery && normalizeQuery(query) === normalizeQuery(writtenQuery)) {
-      writtenQuery = null
+    // 自己写入的 URL（含乱序落地）：忽略，避免把刚更新的视野回滚。
+    const writtenAt = writtenQueries.get(key)
+    if (writtenAt != null && Date.now() - writtenAt < 5000) {
+      writtenQueries.delete(key)
       return
     }
     await hydrate(query)
@@ -244,7 +256,6 @@ watch(
 
 onMounted(async () => {
   await dictionaries.load()
-  await hydrate(route.query)
   await workspace.loadAll()
   await openSelectedFromQuery()
 })

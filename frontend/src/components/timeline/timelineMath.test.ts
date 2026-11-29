@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
   ZOOM_PRESETS,
-  buildHourTicks,
   buildMonthGroups,
   buildMonthTicks,
-  buildQuarterTicks,
   buildTopGroups,
   buildWeekTicks,
+  buildWindow,
   buildYearGroups,
   buildYearTicks,
+  centerWindowOn,
   clampPxPerDay,
   clipBar,
   dateToX,
-  fitPxPerDay,
   gridStepFor,
   groupMilestonesByDate,
   maxStackCount,
+  panWindow,
   parseZoomParam,
   pxFromSlider,
   sliderFromPx,
-  spanDaysForPx,
   totalDaysBetween,
+  zoomWindow,
   unitFor,
   weekendOffset
 } from './timelineMath'
@@ -64,7 +64,7 @@ describe('timelineMath', () => {
     expect(groups[3].width).toBe(10 * 10)
   })
 
-  it('builds week ticks for quarter view', () => {
+  it('builds week ticks for wide views', () => {
     const ticks = buildWeekTicks('2026-11-01', '2026-11-30', 28)
     expect(ticks.length).toBeGreaterThan(3)
     expect(ticks[0].left).toBe(0)
@@ -91,55 +91,69 @@ describe('timelineMath', () => {
 describe('timelineMath scales', () => {
   it('keeps each preset inside its own tick unit', () => {
     for (const preset of ZOOM_PRESETS) {
-      const span = spanDaysForPx(preset.pxPerDay)
+      const span = 900 / preset.pxPerDay
       expect(unitFor(preset.pxPerDay, span)).toBe(preset.unit)
     }
   })
 
-  it('derives the view span from the zoom ratio', () => {
-    expect(spanDaysForPx(36)).toBe(67)
-    expect(spanDaysForPx(13)).toBe(185)
-    expect(spanDaysForPx(0.6)).toBe(4000)
-    expect(spanDaysForPx(1440)).toBe(3)
-    expect(fitPxPerDay(spanDaysForPx(36))).toBeCloseTo(36, 0)
+  it('builds a window that fills the viewport width', () => {
+    const window = buildWindow('2026-11-29', 0, 36, 900)
+    const days = totalDaysBetween(window.from, window.to)
+    expect(days * window.px - window.offsetDays * window.px).toBeGreaterThanOrEqual(900)
+    expect(days * window.px - window.offsetDays * window.px).toBeLessThan(900 + 36 * 3)
+    expect(window.from).toBe('2026-11-29')
+  })
+
+  it('keeps the mouse anchor fixed while zooming', () => {
+    const view = buildWindow('2026-11-29', 0, 36, 900)
+    // 锚点 360px = 10 天，指针落在 2026-12-09
+    const zoomed = zoomWindow(view, 72, 900, 360)
+    expect(zoomed.from).toBe('2026-12-04')
+    expect(zoomed.offsetDays).toBeCloseTo(0, 6)
+    const withOffset = zoomWindow({
+      px: 36, from: '2026-11-29', to: '2026-12-25', offsetDays: 0.5
+    }, 72, 900, 360)
+    expect(withOffset.from).toBe('2026-12-04')
+    expect(withOffset.offsetDays).toBeCloseTo(0.5, 6)
+  })
+
+  it('pans by the dragged pixel distance', () => {
+    const view = buildWindow('2026-11-29', 0, 36, 900)
+    expect(panWindow(view, 72, 900).from).toBe('2026-11-27')
+    expect(panWindow(view, -72, 900).from).toBe('2026-12-01')
+  })
+
+  it('centers a date fraction in the window', () => {
+    const window = centerWindowOn('2026-11-29', 0.5, 36, 900)
+    expect(window.from).toBe('2026-11-17')
+    expect(window.offsetDays).toBeCloseTo(0, 6)
   })
 
   it('clamps zoom values and parses legacy URL params', () => {
     expect(clampPxPerDay(0.01)).toBe(0.6)
-    expect(clampPxPerDay(99999)).toBe(1440)
+    expect(clampPxPerDay(99999)).toBe(240)
     expect(clampPxPerDay(Number.NaN)).toBe(36)
     expect(parseZoomParam('week')).toBe(13)
-    expect(parseZoomParam('quarter')).toBe(1.2)
+    expect(parseZoomParam('quarter')).toBe(36)
     expect(parseZoomParam('0.7')).toBe(0.7)
     expect(parseZoomParam('nonsense')).toBe(36)
   })
 
   it('maps the zoom slider logarithmically', () => {
     expect(pxFromSlider(0)).toBe(0.6)
-    expect(pxFromSlider(100)).toBe(1440)
-    expect(pxFromSlider(50)).toBeGreaterThan(20)
-    expect(pxFromSlider(50)).toBeLessThan(60)
+    expect(pxFromSlider(100)).toBe(240)
+    expect(pxFromSlider(50)).toBeGreaterThan(10)
+    expect(pxFromSlider(50)).toBeLessThan(15)
     expect(sliderFromPx(36)).toBeGreaterThan(50)
     expect(sliderFromPx(pxFromSlider(30))).toBe(30)
   })
 
   it('switches tick units with the scale', () => {
-    expect(unitFor(720, 3)).toBe('hour')
-    expect(unitFor(36, 67)).toBe('day')
-    expect(unitFor(13, 185)).toBe('week')
-    expect(unitFor(4, 600)).toBe('month')
-    expect(unitFor(1.2, 2000)).toBe('quarter')
-    expect(unitFor(0.7, 3429)).toBe('year')
-    expect(unitFor(1, 2400)).toBe('quarter')
-  })
-
-  it('builds hour ticks for the finest scale', () => {
-    const ticks = buildHourTicks('2026-11-01', '2026-11-02', 720)
-    expect(ticks).toHaveLength(48)
-    expect(ticks[0].key).toBe('2026-11-01T00')
-    expect(ticks[0].width).toBe(30)
-    expect(ticks[24].subLabel).toBe('11/2')
-    expect(ticks.reduce((sum, tick) => sum + tick.width, 0)).toBe(1440)
+    expect(unitFor(36, 36)).toBe('day')
+    expect(unitFor(13, 100)).toBe('week')
+    expect(unitFor(4, 300)).toBe('month')
+    expect(unitFor(0.7, 1800)).toBe('year')
+    expect(unitFor(1.5, 900)).toBe('year')
   })
 
   it('builds clipped month ticks', () => {
@@ -152,18 +166,9 @@ describe('timelineMath scales', () => {
     expect(covered).toBe(totalDaysBetween('2026-11-15', '2027-02-10') * 10)
   })
 
-  it('builds quarter ticks aligned to calendar quarters', () => {
-    const ticks = buildQuarterTicks('2026-11-15', '2027-05-10', 10)
-    expect(ticks.map((tick) => tick.key)).toEqual(['2026-Q4', '2027-Q1', '2027-Q2'])
-    expect(ticks[0].label).toBe('Q4')
-    expect(ticks[0].width).toBe(47 * 10)
-    expect(ticks[1].width).toBe(90 * 10)
-    expect(ticks[2].width).toBe(40 * 10)
-  })
-
   it('marks today on the matching tick only', () => {
-    const ticks = buildQuarterTicks('2026-01-01', '2026-12-31', 2, '2026-11-29')
-    expect(ticks.filter((tick) => tick.isToday).map((tick) => tick.key)).toEqual(['2026-Q4'])
+    const years = buildYearTicks('2024-01-01', '2026-12-31', 0.6, '2026-11-29')
+    expect(years.filter((tick) => tick.isToday).map((tick) => tick.key)).toEqual(['2026'])
     const months = buildMonthTicks('2026-01-01', '2026-12-31', 4, '2026-11-29')
     expect(months.filter((tick) => tick.isToday).map((tick) => tick.key)).toEqual(['2026-11'])
   })
@@ -184,12 +189,10 @@ describe('timelineMath scales', () => {
     expect(decades.map((group) => group.label)).toEqual(['2020年代'])
   })
 
-  it('only uses uniform grid steps for hour, day and week scales', () => {
-    expect(gridStepFor('hour', 720)).toBe(30)
+  it('only uses uniform grid steps for day and week scales', () => {
     expect(gridStepFor('day', 36)).toBe(36)
     expect(gridStepFor('week', 13)).toBe(91)
     expect(gridStepFor('month', 4)).toBeNull()
-    expect(gridStepFor('quarter', 2)).toBeNull()
     expect(gridStepFor('year', 0.6)).toBeNull()
   })
 })

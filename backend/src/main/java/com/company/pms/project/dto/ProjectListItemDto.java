@@ -14,6 +14,7 @@ public record ProjectListItemDto(
         String status,
         String visibility,
         UserRef owner,
+        String memberRole,
         LocalDate startDate,
         LocalDate plannedEndDate,
         LocalDate actualEndDate,
