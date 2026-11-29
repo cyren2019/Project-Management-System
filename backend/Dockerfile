@@ -17,7 +17,7 @@ RUN apt-get update \
     && groupadd -r pms && useradd -r -g pms pms \
     && mkdir -p /app/logs /data/attachments \
     && chown -R pms:pms /app /data
-COPY --from=build /build/target/pms-backend-0.1.6.jar app.jar
+COPY --from=build /build/target/pms-backend-0.1.7.jar app.jar
 USER pms
 
 EXPOSE 8080
