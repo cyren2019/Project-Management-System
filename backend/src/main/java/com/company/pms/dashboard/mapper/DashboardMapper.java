@@ -1,6 +1,5 @@
 package com.company.pms.dashboard.mapper;
 
-import com.company.pms.dashboard.dto.DashboardActivityRow;
 import com.company.pms.milestone.domain.Milestone;
 import com.company.pms.project.domain.Project;
 import java.time.LocalDate;
@@ -32,9 +31,4 @@ public interface DashboardMapper {
                                       @Param("admin") boolean admin,
                                       @Param("userId") Long userId,
                                       @Param("limit") int limit);
-
-    List<DashboardActivityRow> recentActivities(@Param("actions") List<String> actions,
-                                                @Param("admin") boolean admin,
-                                                @Param("userId") Long userId,
-                                                @Param("limit") int limit);
 }

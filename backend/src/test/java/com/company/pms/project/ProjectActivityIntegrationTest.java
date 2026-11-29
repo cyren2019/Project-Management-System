@@ -9,8 +9,6 @@ import com.company.pms.common.BizException;
 import com.company.pms.common.ErrorCodes;
 import com.company.pms.common.enums.ProjectRole;
 import com.company.pms.common.enums.ProjectVisibility;
-import com.company.pms.dashboard.dto.DashboardActivityDto;
-import com.company.pms.dashboard.service.DashboardService;
 import com.company.pms.project.dto.AcceptTransferRequest;
 import com.company.pms.project.dto.AddMemberRequest;
 import com.company.pms.project.dto.CreateCommentRequest;
@@ -47,9 +45,6 @@ class ProjectActivityIntegrationTest extends IntegrationTestBase {
 
     @Autowired
     private ProjectTransferService transferService;
-
-    @Autowired
-    private DashboardService dashboardService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -126,23 +121,4 @@ class ProjectActivityIntegrationTest extends IntegrationTestBase {
                 && item.summary().contains("负责人由")));
     }
 
-    @Test
-    void privateProjectActivityIsHiddenOnDashboard() {
-        User owner = newUser("dash-owner");
-        User member = newUser("dash-member");
-        User stranger = newUser("dash-stranger");
-        ProjectDetailDto secret = createProject(owner, ProjectVisibility.PRIVATE);
-
-        loginAs(owner);
-        projectService.addMember(secret.id(), new AddMemberRequest(member.getId(), ProjectRole.MEMBER));
-
-        List<DashboardActivityDto> ownerFeed = dashboardService.activities(100);
-        assertTrue(ownerFeed.stream().anyMatch(item -> secret.id().equals(item.projectId())));
-        assertTrue(ownerFeed.stream().anyMatch(item -> "MEMBER_ADDED".equals(item.action())
-                && "动态集成测试".equals(item.projectName())));
-
-        loginAs(stranger);
-        List<DashboardActivityDto> strangerFeed = dashboardService.activities(100);
-        assertTrue(strangerFeed.stream().noneMatch(item -> secret.id().equals(item.projectId())));
-    }
 }

@@ -2,7 +2,10 @@
   <div class="app-shell">
     <header class="app-header">
       <div class="header-top">
-        <router-link to="/" class="brand">PMS</router-link>
+        <router-link to="/" class="brand">
+          <img src="/logo-blue.svg" alt="" class="brand-logo" />
+          <span>PMS</span>
+        </router-link>
 
         <div class="header-spacer" />
 
@@ -149,12 +152,22 @@ onBeforeUnmount(() => {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 17px;
   font-weight: 700;
   color: var(--pms-text-strong);
   text-decoration: none;
   letter-spacing: 0.5px;
   white-space: nowrap;
+}
+
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: block;
 }
 
 .header-spacer {
@@ -228,6 +241,12 @@ onBeforeUnmount(() => {
 
   .brand {
     font-size: 15px;
+  }
+
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
   }
 }
 </style>

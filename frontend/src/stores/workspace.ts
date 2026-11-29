@@ -16,14 +16,16 @@ import type {
   TimelineResponse,
   TimelineRow
 } from '@/types'
-import { zoomForSpan, type ZoomLevel } from '@/components/timeline/timelineMath'
+import {
+  DEFAULT_PX_PER_DAY,
+  clampPxPerDay,
+  parseZoomParam,
+  spanDaysForPx
+} from '@/components/timeline/timelineMath'
 import {
   addDays,
-  addMonths,
   centerDateOf,
-  endOfMonth,
   parseDate,
-  startOfMonth,
   todayString
 } from '@/utils/date'
 
@@ -32,12 +34,7 @@ export type DrawerKind = 'project' | 'milestone' | null
 /** 项目列表每页条数，与后端 size 上限 200 对齐。 */
 const PROJECT_PAGE_SIZE = 200
 
-const ZOOM_LEVELS: ZoomLevel[] = ['day', 'week', 'month', 'quarter']
 const NODE_CARDS_KEY = 'pms.board.nodeCards'
-
-function parseZoom(value: string): ZoomLevel {
-  return ZOOM_LEVELS.includes(value as ZoomLevel) ? (value as ZoomLevel) : 'day'
-}
 
 function readNodeCardsVisible(): boolean {
   try {
@@ -76,11 +73,19 @@ function validDate(value: string): boolean {
   return !!value && parseDate(value).isValid()
 }
 
+/** 以指定日期为中心，按缩放推导视野跨度。 */
+function rangeFor(center: string, px: number): { from: string; to: string } {
+  const span = spanDaysForPx(px)
+  const before = Math.floor((span - 1) / 2)
+  return { from: addDays(center, -before), to: addDays(center, span - 1 - before) }
+}
+
 export const useWorkspaceStore = defineStore('workspace', () => {
   const filters = reactive<WorkspaceFilters>(emptyFilters())
-  const viewFrom = ref(startOfMonth(todayString()))
-  const viewTo = ref(endOfMonth(todayString()))
-  const zoom = ref<ZoomLevel>('day')
+  const pxPerDay = ref(DEFAULT_PX_PER_DAY)
+  const initialRange = rangeFor(todayString(), pxPerDay.value)
+  const viewFrom = ref(initialRange.from)
+  const viewTo = ref(initialRange.to)
 
   const selectedProjectId = ref<number | null>(null)
   const selectedMilestoneId = ref<number | null>(null)
@@ -198,8 +203,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
-  async function loadTimeline() {
-    timelineLoading.value = true
+  /** 缩放引起的范围刷新用 silent，避免拖动滑块时反复闪烁 loading。 */
+  let timelineSeq = 0
+
+  async function loadTimeline(silent = false) {
+    const seq = ++timelineSeq
+    if (!silent) {
+      timelineLoading.value = true
+    }
     try {
       const result = await timelineApi.get({
         from: viewFrom.value,
@@ -210,10 +221,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
         filterFrom: filters.filterFrom || undefined,
         filterTo: filters.filterTo || undefined
       })
+      // 连续缩放时只保留最后一次请求的结果，避免乱序覆盖。
+      if (seq !== timelineSeq) {
+        return
+      }
       timeline.value = result
       truncated.value = result.truncated
     } finally {
-      timelineLoading.value = false
+      if (!silent && seq === timelineSeq) {
+        timelineLoading.value = false
+      }
     }
   }
 
@@ -400,43 +417,25 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
-  function zoomTo(next: ZoomLevel) {
-    if (next === zoom.value) {
-      return
-    }
-    const center = centerDateOf(viewFrom.value, viewTo.value)
-    zoom.value = next
-    // 每档保持相近的列数密度，切换后视野跨度自动跟随。
-    switch (next) {
-      case 'day':
-        setViewRange(addDays(center, -7), addDays(center, 7))
-        break
-      case 'week':
-        setViewRange(addDays(center, -45), addDays(center, 45))
-        break
-      case 'month':
-        setViewRange(startOfMonth(addMonths(center, -6)), endOfMonth(addMonths(center, 6)))
-        break
-      case 'quarter':
-        setViewRange(startOfMonth(addMonths(center, -12)), endOfMonth(addMonths(center, 12)))
-        break
-    }
+  /** 缩放：视野跨度跟随缩放比例，并以锚点日期为中心。 */
+  function setZoomPx(next: number, anchor?: string) {
+    const px = clampPxPerDay(next)
+    const center = anchor && validDate(anchor) ? anchor : centerDateOf(viewFrom.value, viewTo.value)
+    pxPerDay.value = px
+    const range = rangeFor(center, px)
+    setViewRange(range.from, range.to)
+  }
+
+  /** 今天：缩放与跨度不变，仅把今日移到视野中心。 */
+  function centerOnToday() {
+    const range = rangeFor(todayString(), pxPerDay.value)
+    setViewRange(range.from, range.to)
   }
 
   function resetView() {
-    const project = projectDetail.value?.id === selectedProjectId.value
-      ? projectDetail.value
-      : selectedRow.value?.project ?? projects.value.find((p) => p.id === selectedProjectId.value)
-    if (project) {
-      const from = addDays(project.startDate, -7)
-      const to = addDays(project.plannedEndDate, 7)
-      const days = parseDate(to).diff(parseDate(from), 'day')
-      zoom.value = zoomForSpan(days)
-      setViewRange(from, to)
-      return
-    }
-    zoom.value = 'day'
-    setViewRange(startOfMonth(todayString()), endOfMonth(todayString()))
+    pxPerDay.value = DEFAULT_PX_PER_DAY
+    const range = rangeFor(todayString(), DEFAULT_PX_PER_DAY)
+    setViewRange(range.from, range.to)
   }
 
   function openCreateProject() {
@@ -470,11 +469,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     filters.status = queryString(query.status)
     filters.filterFrom = queryString(query.from)
     filters.filterTo = queryString(query.to)
+    pxPerDay.value = parseZoomParam(queryString(query.zoom))
     const vf = queryString(query.vf)
     const vt = queryString(query.vt)
-    viewFrom.value = validDate(vf) ? vf : startOfMonth(todayString())
-    viewTo.value = validDate(vt) ? vt : endOfMonth(todayString())
-    zoom.value = parseZoom(queryString(query.zoom))
+    if (validDate(vf) && validDate(vt)) {
+      setViewRange(vf, vt)
+    } else {
+      const range = rangeFor(todayString(), pxPerDay.value)
+      viewFrom.value = range.from
+      viewTo.value = range.to
+    }
     selectedProjectId.value = queryNumber(query.project)
     selectedMilestoneId.value = queryNumber(query.milestone)
     drawer.value = selectedMilestoneId.value ? 'milestone' : null
@@ -490,7 +494,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     if (filters.status) query.status = filters.status
     if (filters.filterFrom) query.from = filters.filterFrom
     if (filters.filterTo) query.to = filters.filterTo
-    if (zoom.value !== 'day') query.zoom = zoom.value
+    if (Math.abs(pxPerDay.value - DEFAULT_PX_PER_DAY) > 0.001) {
+      query.zoom = String(Number(pxPerDay.value.toFixed(2)))
+    }
     if (selectedProjectId.value != null) query.project = String(selectedProjectId.value)
     if (selectedMilestoneId.value != null) query.milestone = String(selectedMilestoneId.value)
     return query
@@ -500,7 +506,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     filters,
     viewFrom,
     viewTo,
-    zoom,
+    pxPerDay,
     selectedProjectId,
     selectedMilestoneId,
     drawer,
@@ -558,7 +564,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     closeSubProjectDialog,
     resetFilters,
     setViewRange,
-    zoomTo,
+    setZoomPx,
+    centerOnToday,
     resetView,
     openCreateProject,
     openEditProject,

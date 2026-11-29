@@ -92,14 +92,6 @@
           </div>
         </div>
       </div>
-
-      <div class="panel activity-panel">
-        <div class="panel-head">
-          <span>项目日志</span>
-          <span class="panel-hint">负责人、权限与转让记录</span>
-        </div>
-        <ActivityLog :items="activities" show-project empty-text="暂无项目日志" />
-      </div>
     </template>
 
     <el-empty v-else-if="!loading" description="暂无统计数据" />
@@ -113,14 +105,12 @@ import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { dashboardApi } from '@/api/dashboard'
 import { errorMessage } from '@/api/http'
-import ActivityLog from '@/components/common/ActivityLog.vue'
 import { PROJECT_STATUS_LABELS, PROJECT_STATUS_TAG, type TagType } from '@/constants'
-import type { DashboardActivity, DashboardSummary, ProjectStatus } from '@/types'
+import type { DashboardSummary, ProjectStatus } from '@/types'
 
 const router = useRouter()
 const loading = ref(false)
 const summary = ref<DashboardSummary | null>(null)
-const activities = ref<DashboardActivity[]>([])
 
 const statusItems = computed(() => {
   if (!summary.value) {
@@ -134,12 +124,7 @@ const statusItems = computed(() => {
 async function load() {
   loading.value = true
   try {
-    const [summaryResult, activityResult] = await Promise.all([
-      dashboardApi.summary(),
-      dashboardApi.activities(30).catch(() => [])
-    ])
-    summary.value = summaryResult
-    activities.value = activityResult
+    summary.value = await dashboardApi.summary()
   } catch (error) {
     ElMessage.error(errorMessage(error))
   } finally {
@@ -267,10 +252,6 @@ onMounted(load)
 
 .status-panel {
   margin-bottom: 12px;
-}
-
-.activity-panel {
-  margin-top: 16px;
 }
 
 .status-row {

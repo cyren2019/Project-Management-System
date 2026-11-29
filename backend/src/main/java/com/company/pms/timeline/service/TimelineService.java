@@ -49,7 +49,8 @@ public class TimelineService {
     private static final int MAX_PROJECTS = 200;
     private static final int MAX_MILESTONES = 2000;
     private static final int MAX_SUB_PROJECTS = 2000;
-    private static final int MAX_RANGE_DAYS = 1100;
+    /** 与前端连续缩放的视野上限对齐（约 11 年），项目/节点数量仍由下方上限兜底。 */
+    private static final int MAX_RANGE_DAYS = 4200;
 
     private final ProjectMapper projectMapper;
     private final ProjectMemberMapper projectMemberMapper;

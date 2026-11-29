@@ -1,33 +1,34 @@
 <template>
   <div class="timeline" :class="{ resizing: isResizing }">
     <div class="tl-toolbar">
-      <span class="tl-label">时间轴</span>
-      <el-date-picker
-        v-model="range"
-        type="daterange"
-        size="small"
-        value-format="YYYY-MM-DD"
-        range-separator="至"
-        start-placeholder="开始日期"
-        end-placeholder="结束日期"
-        :clearable="false"
-        class="range-picker"
-      />
-      <el-button size="small" @click="applyRange">应用</el-button>
+      <div class="zoom-control" title="滚轮缩放 · Ctrl/⌘+滚轮任意位置">
+        <el-button size="small" :icon="Minus" aria-label="缩小" @click="stepZoom(1 / ZOOM_FACTOR)" />
+        <el-slider
+          :model-value="sliderValue"
+          :min="0"
+          :max="100"
+          :step="1"
+          :show-tooltip="false"
+          class="zoom-slider"
+          @input="onSliderInput"
+        />
+        <el-button size="small" :icon="Plus" aria-label="放大" @click="stepZoom(ZOOM_FACTOR)" />
+        <span class="zoom-unit">{{ scaleLabel }}</span>
+      </div>
 
       <el-button-group class="zoom-group">
         <el-button
-          v-for="level in ZOOM_ORDER"
-          :key="level"
+          v-for="preset in ZOOM_PRESETS"
+          :key="preset.unit"
           size="small"
-          :type="zoom === level ? 'primary' : 'info'"
-          @click="$emit('zoom', level)"
+          :type="scaleUnit === preset.unit ? 'primary' : 'info'"
+          @click="choosePreset(preset)"
         >
-          {{ ZOOM_LABELS[level] }}
+          {{ preset.label }}
         </el-button>
       </el-button-group>
 
-      <el-button size="small" @click="scrollToToday">今天</el-button>
+      <el-button size="small" @click="centerToday">今天</el-button>
       <el-button size="small" @click="$emit('reset-view')">重置视野</el-button>
 
       <div class="tl-importance">
@@ -87,7 +88,7 @@
                 class="tick"
                 :class="{
                   weekend: tick.isWeekend,
-                  today: tick.isToday && tickUnit === 'day'
+                  today: tick.isToday && (scaleUnit === 'day' || scaleUnit === 'hour')
                 }"
                 :style="{ left: `${tick.left}px`, width: `${tick.width}px` }"
               >
@@ -358,24 +359,28 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArrowDown, EditPen, Grid, Lock, Plus } from '@element-plus/icons-vue'
+import { ArrowDown, EditPen, Grid, Lock, Minus, Plus } from '@element-plus/icons-vue'
 import type { TimelineRow, TimelineSubProject } from '@/types'
 import { rowHeight, type BoardRow } from './boardRows'
 import {
-  DAY_WIDTH,
-  TICK_UNIT,
-  ZOOM_LABELS,
-  ZOOM_ORDER,
+  SCALE_LABELS,
+  ZOOM_PRESETS,
   buildTicks,
   buildTopGroups,
+  clampPxPerDay,
   clipBar,
   dateToX,
   gridStepFor,
+  pxFromSlider,
+  sliderFromPx,
+  topGroupUnit,
+  unitFor,
   weekendOffset,
   type ClippedBar,
-  type ZoomLevel
+  type ScaleUnit,
+  type ZoomPreset
 } from './timelineMath'
-import { addDays, parseDate, todayString } from '@/utils/date'
+import { addDays, diffDays, parseDate, todayString } from '@/utils/date'
 import {
   MILESTONE_STATUS_LABELS,
   PROJECT_STATUS_LABELS,
@@ -384,12 +389,13 @@ import {
 
 const LEFT_WIDTH_KEY = 'pms.board.leftWidth'
 const HEADER_HEIGHT = 56
+const ZOOM_FACTOR = 1.25
 
 const props = defineProps<{
   rows: BoardRow[]
   viewFrom: string
   viewTo: string
-  zoom: ZoomLevel
+  pxPerDay: number
   selectedProjectId: number | null
   selectedMilestoneId: number | null
   importanceThreshold: number
@@ -404,9 +410,9 @@ const emit = defineEmits<{
   (e: 'create-subproject', projectId: number): void
   (e: 'edit-subproject', subProject: TimelineSubProject, projectId: number): void
   (e: 'select-milestone', id: number, projectId: number): void
-  (e: 'update-range', range: { from: string; to: string }): void
   (e: 'reset-view'): void
-  (e: 'zoom', level: ZoomLevel): void
+  (e: 'center-today'): void
+  (e: 'zoom', payload: { px: number; anchor: string }): void
   (e: 'update:importance', value: number): void
   (e: 'load-more'): void
   (e: 'toggle-node-cards'): void
@@ -418,7 +424,8 @@ const containerWidth = ref(0)
 const isResizing = ref(false)
 const collapsedGroups = ref<string[]>([])
 const hover = ref<{ x: number; y: number; title: string; lines: string[] } | null>(null)
-const range = ref<string[] | null>([props.viewFrom, props.viewTo])
+/** 缩放后待回填的锚点：保持鼠标（或视野中心）所指日期不跳动。 */
+let pendingScroll: { anchor: string; frac: number; offsetX: number } | null = null
 
 let resizeObserver: ResizeObserver | null = null
 let dayTimer: number | undefined
@@ -448,22 +455,22 @@ const leftStyle = computed(() => ({
   flex: `0 0 ${leftWidth.value}px`
 }))
 
-const dayWidth = computed(() => DAY_WIDTH[props.zoom])
-const tickUnit = computed(() => TICK_UNIT[props.zoom])
+const dayWidth = computed(() => props.pxPerDay)
+const spanDays = computed(() =>
+  Math.max(1, parseDate(props.viewTo).diff(parseDate(props.viewFrom), 'day') + 1))
+const scaleUnit = computed<ScaleUnit>(() => unitFor(props.pxPerDay, spanDays.value))
+const scaleLabel = computed(() => SCALE_LABELS[scaleUnit.value])
+const sliderValue = computed(() => sliderFromPx(props.pxPerDay))
 
-const timelineWidth = computed(() => {
-  const days = parseDate(props.viewTo).diff(parseDate(props.viewFrom), 'day') + 1
-  return Math.max(days, 1) * dayWidth.value
-})
+const timelineWidth = computed(() => spanDays.value * dayWidth.value)
 
 const topGroups = computed(() =>
-  buildTopGroups(props.viewFrom, props.viewTo, dayWidth.value,
-    tickUnit.value === 'day' || tickUnit.value === 'week' ? 'month' : 'year'))
+  buildTopGroups(props.viewFrom, props.viewTo, dayWidth.value, topGroupUnit(scaleUnit.value)))
 
 const ticks = computed(() =>
-  buildTicks(props.viewFrom, props.viewTo, props.zoom, dayWidth.value, today.value))
+  buildTicks(props.viewFrom, props.viewTo, scaleUnit.value, dayWidth.value, today.value))
 
-const gridStep = computed(() => gridStepFor(props.zoom, dayWidth.value))
+const gridStep = computed(() => gridStepFor(scaleUnit.value, dayWidth.value))
 
 const gridLines = computed(() =>
   gridStep.value == null
@@ -482,7 +489,7 @@ const trackStyle = computed(() => {
     width,
     '--grid-step': `${gridStep.value}px`
   }
-  if (tickUnit.value === 'day') {
+  if (scaleUnit.value === 'day' || scaleUnit.value === 'hour') {
     style.backgroundImage =
       `linear-gradient(to right, var(--pms-weekend) 0, var(--pms-weekend) ${dw * 2}px, transparent ${dw * 2}px)`
     style.backgroundSize = `${dw * 7}px 100%`
@@ -496,8 +503,14 @@ const todayInView = computed(() =>
   !parseDate(today.value).isBefore(parseDate(props.viewFrom))
   && !parseDate(today.value).isAfter(parseDate(props.viewTo)))
 
-const todayLeft = computed(() =>
-  dateToX(today.value, props.viewFrom, dayWidth.value) + dayWidth.value / 2)
+const todayLeft = computed(() => {
+  const base = dateToX(today.value, props.viewFrom, dayWidth.value)
+  if (scaleUnit.value === 'hour') {
+    const now = new Date()
+    return base + ((now.getHours() + now.getMinutes() / 60) / 24) * dayWidth.value
+  }
+  return base + dayWidth.value / 2
+})
 
 const projectCount = computed(() =>
   props.rows.reduce((count, row) => (row.kind === 'project' ? count + 1 : count), 0))
@@ -728,17 +741,99 @@ function onImportance(value: number | number[]) {
   emit('update:importance', Array.isArray(value) ? value[0] : value)
 }
 
-function applyRange() {
-  if (!range.value || range.value.length !== 2) {
+function chartViewport(el: HTMLElement): number {
+  return Math.max(120, el.clientWidth - leftWidth.value)
+}
+
+/** 可见图表区域中心对应的日期，作为滑块/按钮缩放的锚点。 */
+function centerAnchor(): { anchor: string; frac: number } {
+  const el = scrollEl.value
+  if (!el) {
+    return { anchor: props.viewFrom, frac: 0 }
+  }
+  const days = Math.max(0, (el.scrollLeft + chartViewport(el) / 2) / dayWidth.value)
+  const base = Math.floor(days)
+  return { anchor: addDays(props.viewFrom, base), frac: days - base }
+}
+
+/** 缩放只上报「目标比例 + 锚点日期」，视野跨度由 store 按比例重算。 */
+function emitZoom(px: number, anchor: string, frac: number, offsetX: number) {
+  const next = clampPxPerDay(px)
+  if (Math.abs(next - props.pxPerDay) < 0.001) {
     return
   }
-  const [from, to] = range.value
-  if (!from || !to) {
+  pendingScroll = { anchor, frac, offsetX }
+  emit('zoom', { px: next, anchor })
+  void nextTick(() => requestAnimationFrame(applyPendingScroll))
+}
+
+function applyPendingScroll() {
+  if (!pendingScroll) {
     return
   }
-  const start = parseDate(from).isAfter(parseDate(to)) ? to : from
-  const end = parseDate(from).isAfter(parseDate(to)) ? from : to
-  emit('update-range', { from: start, to: end })
+  const { anchor, frac, offsetX } = pendingScroll
+  pendingScroll = null
+  const el = scrollEl.value
+  if (!el) {
+    return
+  }
+  const viewport = chartViewport(el)
+  // 用锚点在「新视野」中的实际位置回填，避免按范围中心推算带来的半天漂移。
+  const anchorLeft = diffDays(anchor, props.viewFrom) * dayWidth.value + frac * dayWidth.value
+  const target = anchorLeft - viewport / 2 - offsetX
+  el.scrollTo({ left: Math.max(0, Math.min(target, el.scrollWidth - el.clientWidth)) })
+}
+
+function onWheel(event: WheelEvent) {
+  const el = scrollEl.value
+  if (!el) {
+    return
+  }
+  const target = event.target as HTMLElement | null
+  const overLeft = !!target?.closest('.cell, .corner')
+  // 左列默认保留正常纵向滚动，仅 Ctrl/⌘+滚轮缩放。
+  if (overLeft && !(event.ctrlKey || event.metaKey)) {
+    return
+  }
+  // 图表区：Shift / 纯横向滚轮交给浏览器。
+  if (!overLeft && (event.shiftKey || Math.abs(event.deltaY) < 1)) {
+    return
+  }
+  const factor = Math.min(2, Math.max(0.5, Math.exp(-event.deltaY * 0.0015)))
+  const next = clampPxPerDay(props.pxPerDay * factor)
+  if (Math.abs(next - props.pxPerDay) < 0.001) {
+    return
+  }
+  event.preventDefault()
+  if (overLeft) {
+    // 左列上缩放没有「鼠标指向的时间」，以图表中心为锚点。
+    const center = centerAnchor()
+    emitZoom(next, center.anchor, center.frac, 0)
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  const viewport = chartViewport(el)
+  const pointerOffset = event.clientX - rect.left - leftWidth.value
+  const offsetX = Math.min(viewport / 2, Math.max(-viewport / 2, pointerOffset - viewport / 2))
+  const days = Math.max(0, (el.scrollLeft + pointerOffset) / dayWidth.value)
+  const base = Math.floor(days)
+  emitZoom(next, addDays(props.viewFrom, base), days - base, offsetX)
+}
+
+function onSliderInput(value: number | number[]) {
+  const raw = Array.isArray(value) ? value[0] : value
+  const { anchor, frac } = centerAnchor()
+  emitZoom(pxFromSlider(raw), anchor, frac, 0)
+}
+
+function stepZoom(factor: number) {
+  const { anchor, frac } = centerAnchor()
+  emitZoom(props.pxPerDay * factor, anchor, frac, 0)
+}
+
+function choosePreset(preset: ZoomPreset) {
+  const { anchor, frac } = centerAnchor()
+  emitZoom(preset.pxPerDay, anchor, frac, 0)
 }
 
 function showProjectHover(event: MouseEvent, row: BoardRow) {
@@ -775,14 +870,21 @@ function placeHover(event: MouseEvent, title: string, lines: string[]) {
   hover.value = { x, y, title, lines }
 }
 
-function scrollToToday() {
-  const el = scrollEl.value
-  if (!el || !todayInView.value) {
-    return
-  }
-  const visibleChart = Math.max(120, el.clientWidth - leftWidth.value)
-  const target = todayLeft.value - visibleChart * 0.35
-  el.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
+/** 今天：保持缩放与跨度不变，把今日置于图表区正中央。 */
+function centerToday() {
+  emit('center-today')
+  void nextTick(() => requestAnimationFrame(() => {
+    const el = scrollEl.value
+    if (!el) {
+      return
+    }
+    const viewport = chartViewport(el)
+    // 以今日线的真实位置居中（小时刻度下今日线含当前时刻，不一定是范围中心）。
+    el.scrollTo({
+      left: Math.max(0, todayLeft.value - viewport / 2),
+      behavior: 'smooth'
+    })
+  }))
 }
 
 function startResize(event: PointerEvent) {
@@ -815,14 +917,17 @@ function startResize(event: PointerEvent) {
 }
 
 watch(() => [props.viewFrom, props.viewTo] as const, () => {
-  range.value = [props.viewFrom, props.viewTo]
   void nextTick(() => {
     const el = scrollEl.value
-    if (el && el.scrollLeft > el.scrollWidth) {
-      el.scrollLeft = 0
+    if (el && el.scrollLeft > el.scrollWidth - el.clientWidth) {
+      el.scrollLeft = Math.max(0, el.scrollWidth - el.clientWidth)
     }
   })
 })
+
+function onWheelListener(event: WheelEvent) {
+  onWheel(event)
+}
 
 onMounted(() => {
   resizeObserver = new ResizeObserver((entries) => {
@@ -834,18 +939,20 @@ onMounted(() => {
   if (scrollEl.value) {
     resizeObserver.observe(scrollEl.value)
     containerWidth.value = scrollEl.value.clientWidth
+    scrollEl.value.addEventListener('wheel', onWheelListener, { passive: false })
   }
   dayTimer = window.setInterval(() => {
     today.value = todayString()
   }, 60_000)
 
+  // 初始视野：今日居中（范围为缩放推导的跨度）。
   void nextTick(() => {
     const el = scrollEl.value
-    if (!el || !todayInView.value) {
+    if (!el) {
       return
     }
-    const visibleChart = Math.max(120, el.clientWidth - leftWidth.value)
-    el.scrollLeft = Math.max(0, todayLeft.value - visibleChart * 0.35)
+    const viewport = chartViewport(el)
+    el.scrollLeft = Math.max(0, todayLeft.value - viewport / 2)
   })
 })
 
@@ -855,6 +962,7 @@ onBeforeUnmount(() => {
   if (dayTimer !== undefined) {
     window.clearInterval(dayTimer)
   }
+  scrollEl.value?.removeEventListener('wheel', onWheelListener)
 })
 </script>
 
@@ -885,20 +993,52 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.tl-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pms-muted);
-  white-space: nowrap;
+.zoom-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  height: 28px;
+  border: 1px solid var(--pms-border);
+  border-radius: 8px;
+  background: var(--pms-surface);
 }
 
-/*
- * el-date-picker 通过 tooltip 包装渲染，根节点拿不到 scoped 的 data-v 属性，
- * 必须用 :deep()；它同时自带 el-input__wrapper 的 flex-grow: 1，需显式收缩。
- */
-.tl-toolbar :deep(.range-picker) {
-  width: 230px;
-  flex: 0 0 230px;
+.zoom-control :deep(.el-button) {
+  padding: 4px;
+  height: 20px;
+  width: 20px;
+  border: none;
+  background: transparent;
+  color: var(--pms-text-secondary);
+}
+
+.zoom-control :deep(.el-button:hover) {
+  background: var(--pms-fill-soft);
+  color: var(--pms-text-strong);
+}
+
+.zoom-slider {
+  width: 128px;
+  margin: 0 2px;
+}
+
+.zoom-slider :deep(.el-slider__runway) {
+  height: 4px;
+}
+
+.zoom-slider :deep(.el-slider__button) {
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.zoom-unit {
+  min-width: 16px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pms-text-secondary);
 }
 
 .zoom-group {
@@ -1715,9 +1855,8 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .tl-toolbar :deep(.range-picker) {
-    width: 200px;
-    flex: 0 0 200px;
+  .zoom-slider {
+    width: 96px;
   }
 }
 </style>

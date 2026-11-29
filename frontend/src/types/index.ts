@@ -321,11 +321,6 @@ export interface ProjectActivity {
   createdAt: string
 }
 
-export interface DashboardActivity extends ProjectActivity {
-  projectId: number
-  projectName: string
-}
-
 export interface ProjectComment {
   id: number
   user: UserRef

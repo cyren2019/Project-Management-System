@@ -134,7 +134,7 @@
 
 `audit_log` 记录操作者、动作、实体、前后值与请求 ID。写入使用独立事务，失败时只记日志、不影响业务操作。
 
-V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER/SUBPROJECT 事件从前后快照的 `projectId` 推导；项目属性「变更记录」与看板「项目日志」据此查询。
+V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER/SUBPROJECT 事件从前后快照的 `projectId` 推导；项目属性「变更记录」与日志中心据此查询。
 
 覆盖范围：项目状态变更/归档、转让申请发起/接受/拒绝/撤回、成员增删改、节点建改删与状态变更、子项目建改删、附件删除。
 
@@ -142,7 +142,7 @@ V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER
 
 `GET /timeline?from=YYYY-MM-DD&to=YYYY-MM-DD&keyword=&type=&status=&filterFrom=&filterTo=`
 
-返回 `rows[].project`（含 `canManage`）、`rows[].subProjects` 与 `rows[].milestones`，节点仅含视野内；子项目返回可见项目的全部区间，由前端按视野裁剪。上限 200 项目 / 2000 节点 / 2000 子项目，`truncated` 标记截断。视野跨度上限 1100 天，超出返回 400。
+返回 `rows[].project`（含 `canManage`）、`rows[].subProjects` 与 `rows[].milestones`，节点仅含视野内；子项目返回可见项目的全部区间，由前端按视野裁剪。上限 200 项目 / 2000 节点 / 2000 子项目，`truncated` 标记截断。视野跨度上限 4200 天（约 11 年，对应前端小时～年连续缩放的视野上限），超出返回 400。
 
 ## 通知
 
@@ -157,7 +157,7 @@ V7 起按项目归集：`project_id` 对 PROJECT 事件取实体 id，对 MEMBER
 
 `GET /dashboard/summary` 返回项目总数、进行中、已完成、`statusCounts`（按状态分布）、逾期节点、7/30 天到期、项目进度 Top20、逾期节点 Top50。逾期与到期节点的统计不计入已完成、已终止、已归档项目。
 
-`GET /dashboard/activities?limit=30` 返回当前用户可见项目的负责人/权限/转让日志（最多 100 条），私有项目对非成员不可见。
+项目负责人/权限/转让记录统一在日志中心「权限」分类查看（`GET /logs?categories=PERMISSION`）；看板不再提供 `activities` 接口。
 
 ## 后台（仅 SYS_ADMIN）
 

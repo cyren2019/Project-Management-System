@@ -1,20 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DAY_WIDTH,
+  ZOOM_PRESETS,
+  buildHourTicks,
   buildMonthGroups,
   buildMonthTicks,
   buildQuarterTicks,
   buildTopGroups,
   buildWeekTicks,
   buildYearGroups,
+  buildYearTicks,
+  clampPxPerDay,
   clipBar,
   dateToX,
+  fitPxPerDay,
   gridStepFor,
   groupMilestonesByDate,
   maxStackCount,
+  parseZoomParam,
+  pxFromSlider,
+  sliderFromPx,
+  spanDaysForPx,
   totalDaysBetween,
-  weekendOffset,
-  zoomForSpan
+  unitFor,
+  weekendOffset
 } from './timelineMath'
 
 describe('timelineMath', () => {
@@ -81,10 +89,57 @@ describe('timelineMath', () => {
 })
 
 describe('timelineMath scales', () => {
-  it('uses readable per-day widths for each zoom', () => {
-    expect(DAY_WIDTH.day).toBeGreaterThan(DAY_WIDTH.week)
-    expect(DAY_WIDTH.week).toBeGreaterThan(DAY_WIDTH.month)
-    expect(DAY_WIDTH.month).toBeGreaterThan(DAY_WIDTH.quarter)
+  it('keeps each preset inside its own tick unit', () => {
+    for (const preset of ZOOM_PRESETS) {
+      const span = spanDaysForPx(preset.pxPerDay)
+      expect(unitFor(preset.pxPerDay, span)).toBe(preset.unit)
+    }
+  })
+
+  it('derives the view span from the zoom ratio', () => {
+    expect(spanDaysForPx(36)).toBe(67)
+    expect(spanDaysForPx(13)).toBe(185)
+    expect(spanDaysForPx(0.6)).toBe(4000)
+    expect(spanDaysForPx(1440)).toBe(3)
+    expect(fitPxPerDay(spanDaysForPx(36))).toBeCloseTo(36, 0)
+  })
+
+  it('clamps zoom values and parses legacy URL params', () => {
+    expect(clampPxPerDay(0.01)).toBe(0.6)
+    expect(clampPxPerDay(99999)).toBe(1440)
+    expect(clampPxPerDay(Number.NaN)).toBe(36)
+    expect(parseZoomParam('week')).toBe(13)
+    expect(parseZoomParam('quarter')).toBe(1.2)
+    expect(parseZoomParam('0.7')).toBe(0.7)
+    expect(parseZoomParam('nonsense')).toBe(36)
+  })
+
+  it('maps the zoom slider logarithmically', () => {
+    expect(pxFromSlider(0)).toBe(0.6)
+    expect(pxFromSlider(100)).toBe(1440)
+    expect(pxFromSlider(50)).toBeGreaterThan(20)
+    expect(pxFromSlider(50)).toBeLessThan(60)
+    expect(sliderFromPx(36)).toBeGreaterThan(50)
+    expect(sliderFromPx(pxFromSlider(30))).toBe(30)
+  })
+
+  it('switches tick units with the scale', () => {
+    expect(unitFor(720, 3)).toBe('hour')
+    expect(unitFor(36, 67)).toBe('day')
+    expect(unitFor(13, 185)).toBe('week')
+    expect(unitFor(4, 600)).toBe('month')
+    expect(unitFor(1.2, 2000)).toBe('quarter')
+    expect(unitFor(0.7, 3429)).toBe('year')
+    expect(unitFor(1, 2400)).toBe('quarter')
+  })
+
+  it('builds hour ticks for the finest scale', () => {
+    const ticks = buildHourTicks('2026-11-01', '2026-11-02', 720)
+    expect(ticks).toHaveLength(48)
+    expect(ticks[0].key).toBe('2026-11-01T00')
+    expect(ticks[0].width).toBe(30)
+    expect(ticks[24].subLabel).toBe('11/2')
+    expect(ticks.reduce((sum, tick) => sum + tick.width, 0)).toBe(1440)
   })
 
   it('builds clipped month ticks', () => {
@@ -122,20 +177,19 @@ describe('timelineMath scales', () => {
     expect(years[1].width).toBe(41 * 10)
   })
 
-  it('picks a zoom level from the project span', () => {
-    expect(zoomForSpan(10)).toBe('day')
-    expect(zoomForSpan(38)).toBe('day')
-    expect(zoomForSpan(39)).toBe('week')
-    expect(zoomForSpan(107)).toBe('week')
-    expect(zoomForSpan(108)).toBe('month')
-    expect(zoomForSpan(350)).toBe('month')
-    expect(zoomForSpan(351)).toBe('quarter')
+  it('builds year ticks and decade groups for the coarsest scale', () => {
+    const ticks = buildYearTicks('2024-01-01', '2026-12-31', 0.6)
+    expect(ticks.map((tick) => tick.label)).toEqual(['2024年', '2025年', '2026年'])
+    const decades = buildTopGroups('2024-01-01', '2026-12-31', 0.6, 'decade')
+    expect(decades.map((group) => group.label)).toEqual(['2020年代'])
   })
 
-  it('only uses uniform grid steps for day and week scales', () => {
+  it('only uses uniform grid steps for hour, day and week scales', () => {
+    expect(gridStepFor('hour', 720)).toBe(30)
     expect(gridStepFor('day', 36)).toBe(36)
     expect(gridStepFor('week', 13)).toBe(91)
     expect(gridStepFor('month', 4)).toBeNull()
     expect(gridStepFor('quarter', 2)).toBeNull()
+    expect(gridStepFor('year', 0.6)).toBeNull()
   })
 })

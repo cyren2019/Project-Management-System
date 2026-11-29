@@ -2,7 +2,7 @@
   <div class="login-page">
     <div class="login-card">
       <div class="brand-block">
-        <div class="logo">PMS</div>
+        <img src="/logo-blue.svg" alt="" class="login-logo" />
         <div>
           <div class="brand-title">{{ t('app.fullName') }}</div>
           <div class="brand-sub">{{ t('app.tagline') }}</div>
@@ -126,17 +126,11 @@ async function submit() {
   margin-bottom: 28px;
 }
 
-.logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--pms-primary), #a855f7);
-  color: var(--pms-on-primary);
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: 1px;
+.login-logo {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  display: block;
 }
 
 .brand-title {

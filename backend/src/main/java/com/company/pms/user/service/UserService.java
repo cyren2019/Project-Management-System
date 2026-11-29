@@ -140,7 +140,20 @@ public class UserService {
         if (request.status() != null) {
             user.setStatus(request.status().name());
         }
-        userMapper.updateById(user);
+        // 定向更新：不重写 username（唯一键）等未变更字段，避免持有该行的 key 锁
+        // 导致 REQUIRES_NEW 的审计写入等待自身事务（自查审计时死锁）。
+        LambdaUpdateWrapper<User> update = new LambdaUpdateWrapper<User>()
+                .eq(User::getId, id)
+                .set(User::getDisplayName, user.getDisplayName())
+                .set(User::getEmail, user.getEmail())
+                .set(User::getPhone, user.getPhone());
+        if (request.globalRole() != null) {
+            update.set(User::getGlobalRole, user.getGlobalRole());
+        }
+        if (request.status() != null) {
+            update.set(User::getStatus, user.getStatus());
+        }
+        userMapper.update(null, update);
         auditService.record(LogCategory.SYSTEM.name(), "USER_UPDATED",
                 AuditService.USER, id, before,
                 Map.of("displayName", user.getDisplayName(), "globalRole", user.getGlobalRole(),
@@ -151,9 +164,10 @@ public class UserService {
     @Transactional
     public void resetPassword(Long id, String newPassword) {
         User user = requireById(id);
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
-        user.setMustChangePassword(Boolean.TRUE);
-        userMapper.updateById(user);
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, id)
+                .set(User::getPasswordHash, passwordEncoder.encode(newPassword))
+                .set(User::getMustChangePassword, Boolean.TRUE));
         auditService.record(LogCategory.SYSTEM.name(), "USER_PASSWORD_RESET",
                 AuditService.USER, id, null, Map.of("username", user.getUsername()));
     }
@@ -167,9 +181,11 @@ public class UserService {
         if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
             throw BizException.badRequest("新密码不能与原密码相同");
         }
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
-        user.setMustChangePassword(Boolean.FALSE);
-        userMapper.updateById(user);
+        // 同样是定向更新：自查审计时避免 username 的 key 锁与 REQUIRES_NEW 事务互等。
+        userMapper.update(null, new LambdaUpdateWrapper<User>()
+                .eq(User::getId, userId)
+                .set(User::getPasswordHash, passwordEncoder.encode(newPassword))
+                .set(User::getMustChangePassword, Boolean.FALSE));
         auditService.record(LogCategory.SYSTEM.name(), "PASSWORD_CHANGED",
                 AuditService.USER, userId, null, Map.of("username", user.getUsername()));
     }

@@ -80,27 +80,4 @@
     LIMIT #{limit}
   </select>
 
-  <resultMap id="DashboardActivityMap" type="com.company.pms.dashboard.dto.DashboardActivityRow"
-             autoMapping="true">
-    <id property="id" column="id"/>
-    <result property="beforeValue" column="before_value"
-            typeHandler="com.company.pms.common.JsonbTypeHandler"/>
-    <result property="afterValue" column="after_value"
-            typeHandler="com.company.pms.common.JsonbTypeHandler"/>
-  </resultMap>
-
-  <select id="recentActivities" resultMap="DashboardActivityMap">
-    SELECT a.id, a.project_id, p.name AS project_name, a.actor_id, a.action, a.entity_id,
-           a.before_value, a.after_value, a.created_at
-    FROM audit_log a
-    JOIN projects p ON p.id = a.project_id
-    WHERE a.action IN
-      <foreach collection="actions" item="act" open="(" separator="," close=")">
-        #{act}
-      </foreach>
-    <include refid="visibleProject"/>
-    ORDER BY a.created_at DESC, a.id DESC
-    LIMIT #{limit}
-  </select>
-
 </mapper>

@@ -11,7 +11,7 @@
       :rows="boardRows"
       :view-from="workspace.viewFrom"
       :view-to="workspace.viewTo"
-      :zoom="workspace.zoom"
+      :px-per-day="workspace.pxPerDay"
       :selected-project-id="workspace.selectedProjectId"
       :selected-milestone-id="workspace.selectedMilestoneId"
       :importance-threshold="workspace.importanceThreshold"
@@ -23,8 +23,8 @@
       @create-subproject="workspace.openCreateSubProject"
       @edit-subproject="onEditSubProject"
       @select-milestone="onSelectMilestone"
-      @update-range="onUpdateRange"
       @reset-view="workspace.resetView()"
+      @center-today="workspace.centerOnToday()"
       @zoom="onZoom"
       @update:importance="onThresholdChange"
       @load-more="workspace.loadMoreProjects"
@@ -61,7 +61,6 @@ import MilestoneDrawer from '@/components/milestones/MilestoneDrawer.vue'
 import { buildBoardRows } from '@/components/timeline/boardRows'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useDictionaryStore } from '@/stores/dictionaries'
-import type { ZoomLevel } from '@/components/timeline/timelineMath'
 import type { TimelineSubProject } from '@/types'
 
 const route = useRoute()
@@ -72,6 +71,8 @@ const dictionaries = useDictionaryStore()
 let hydrating = false
 let reloadTimer: number | undefined
 let timelineTimer: number | undefined
+let urlTimer: number | undefined
+let writtenQuery: Record<string, string> | null = null
 
 /** 左侧信息列与右侧轨道共用同一份行数据，行高和对齐由 boardRows 保证。 */
 const boardRows = computed(() => buildBoardRows({
@@ -101,7 +102,15 @@ function syncUrl() {
   if (normalizeQuery(query) === normalizeQuery(route.query)) {
     return
   }
-  void router.replace({ query }).catch(() => undefined)
+  if (urlTimer !== undefined) {
+    window.clearTimeout(urlTimer)
+  }
+  urlTimer = window.setTimeout(() => {
+    urlTimer = undefined
+    // 连续缩放时 URL 落盘晚于状态；记录写入值，避免路由回写把新视野拉回旧值。
+    writtenQuery = query
+    void router.replace({ query }).catch(() => { writtenQuery = null })
+  }, 200)
 }
 
 function scheduleReload() {
@@ -120,7 +129,8 @@ function scheduleTimeline() {
   }
   timelineTimer = window.setTimeout(() => {
     timelineTimer = undefined
-    void workspace.loadTimeline()
+    // 缩放/居中引起的范围变化静默刷新，避免拖动时反复闪烁。
+    void workspace.loadTimeline(true)
   }, 120)
 }
 
@@ -169,12 +179,8 @@ function onSelectMilestoneFromCard(milestoneId: number) {
     .catch(() => ElMessage.error('节点不存在或无权查看'))
 }
 
-function onUpdateRange(range: { from: string; to: string }) {
-  workspace.setViewRange(range.from, range.to)
-}
-
-function onZoom(level: ZoomLevel) {
-  workspace.zoomTo(level)
+function onZoom(payload: { px: number; anchor: string }) {
+  workspace.setZoomPx(payload.px, payload.anchor)
 }
 
 function onThresholdChange(value: number) {
@@ -221,6 +227,12 @@ watch(
       return
     }
     if (normalizeQuery(query) === normalizeQuery(workspace.buildQuery())) {
+      writtenQuery = null
+      return
+    }
+    // 自己写入的 URL：忽略，避免缩放期间把刚更新的视野回滚。
+    if (writtenQuery && normalizeQuery(query) === normalizeQuery(writtenQuery)) {
+      writtenQuery = null
       return
     }
     await hydrate(query)
@@ -243,6 +255,9 @@ onBeforeUnmount(() => {
   }
   if (timelineTimer !== undefined) {
     window.clearTimeout(timelineTimer)
+  }
+  if (urlTimer !== undefined) {
+    window.clearTimeout(urlTimer)
   }
 })
 </script>

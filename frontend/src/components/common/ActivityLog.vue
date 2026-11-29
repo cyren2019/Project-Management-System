@@ -5,7 +5,6 @@
         <el-tag size="small" effect="plain" :type="tagType(item.action)">
           {{ ACTIVITY_ACTION_LABELS[item.action] || item.action }}
         </el-tag>
-        <span v-if="showProject" class="activity-project">{{ projectName(item) }}</span>
         <span class="activity-summary">{{ item.summary }}</span>
         <span class="activity-meta">
           {{ item.actor?.displayName || '系统' }} · {{ formatDateTime(item.createdAt) }}
@@ -18,11 +17,10 @@
 
 <script setup lang="ts">
 import { ACTIVITY_ACTION_LABELS } from '@/constants'
-import type { DashboardActivity, ProjectActivity } from '@/types'
+import type { ProjectActivity } from '@/types'
 
 defineProps<{
-  items: (ProjectActivity | DashboardActivity)[]
-  showProject?: boolean
+  items: ProjectActivity[]
   emptyText?: string
 }>()
 
@@ -30,10 +28,6 @@ function tagType(action: string): 'warning' | 'info' {
   return action === 'PROJECT_OWNER_CHANGED' || action.startsWith('PROJECT_TRANSFER_')
     ? 'warning'
     : 'info'
-}
-
-function projectName(item: ProjectActivity | DashboardActivity): string {
-  return (item as DashboardActivity).projectName ?? ''
 }
 
 function formatDateTime(value?: string | null) {
@@ -59,16 +53,6 @@ function formatDateTime(value?: string | null) {
 
 .activity-row:last-child {
   border-bottom: none;
-}
-
-.activity-project {
-  flex: 0 0 auto;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--pms-text-strong);
-  font-weight: 500;
 }
 
 .activity-summary {
