@@ -207,6 +207,14 @@ STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file d
 
 ## 版本记录
 
+### v0.1.3
+
+- 项目下新增「子项目」：名称 + 起止时间的轻量排期项，独立于项目进度、成员与统计
+- 看板项目行可直接新建子项目，展开后以区间条形展示；点击可编辑，支持删除
+- 项目抽屉操作栏新增「新建子项目」
+- 时间轴响应新增 `subProjects` 与 `canManage`；新增 `sub_projects` 表与 `SUBPROJECT_*` 审计
+- 子项目上限 2000 条，超出计入 `truncated`
+
 ### v0.1.2
 
 - 工作台重构为单一滚动看板：项目信息与甘特图共用行模型，行高严格对齐，左列宽度可拖拽
