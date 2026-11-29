@@ -10,8 +10,6 @@ const zhCN = {
     latestVersion: '有新版本 v{version}',
     currentVersion: '当前版本 v{version}',
     theme: '主题',
-    lightMode: '浅色模式',
-    darkMode: '深色模式',
     switchToLight: '切换到浅色',
     switchToDark: '切换到深色',
     language: '语言',

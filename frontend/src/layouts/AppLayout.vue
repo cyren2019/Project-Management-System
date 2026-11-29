@@ -82,6 +82,7 @@ import { useDictionaryStore } from '@/stores/dictionaries'
 import { useNotificationStore } from '@/stores/notifications'
 import { systemApi } from '@/api/system'
 import { isNewer } from '@/utils/version'
+import pkgVersion from 'virtual:pms-version'
 
 const REPO_URL = 'https://github.com/cyren2019/Project-Management-System'
 
@@ -94,7 +95,7 @@ const dictionaries = useDictionaryStore()
 const notifications = useNotificationStore()
 
 const repoUrl = REPO_URL
-const appVersion = __APP_VERSION__
+const appVersion = pkgVersion
 const latestVersion = ref<string | null>(null)
 const releaseUrl = ref<string | null>(null)
 const updateAvailable = computed(() =>

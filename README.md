@@ -212,7 +212,7 @@ STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file d
 - 写操作记入 `audit_log`（操作者、动作、实体、前后值、请求 ID），独立事务写入，失败只记日志、不影响业务。
 - 主题通过 `--pms-*` 语义令牌实现，组件内不写死颜色；`<html data-theme data-mode>` 切换并持久化到 localStorage。
 - 界面文案走 vue-i18n：`zh-CN` 是事实来源，`en-US` 以它的类型约束，缺 key 会被类型检查拦下。
-- 版本号由 Vite 从 `package.json` 注入前端；后端 `GET /api/system/latest-release` 代理并缓存 GitHub 最新发布，查不到时静默降级。
+- 版本号由 Vite 通过 `virtual:pms-version` 虚拟模块注入（`define` 只在构建期替换，开发服务器不处理 `.vue` 里的标识符），后端 `GET /api/system/latest-release` 代理并缓存 GitHub 最新发布，查不到时静默降级。
 - 工作台按当前用户与项目的关系分类：负责项目 / 参与项目 / 公开项目（新建项目不再填写目录，`project_folders` 仅为历史数据保留）；标签为自由输入，存 JSON 文本，并入 `search_text` 参与关键字搜索。
 
 ### 与最初计划的两点差异
@@ -225,6 +225,13 @@ STORAGE_TYPE=local docker compose -f deploy/docker-compose.prod.yml --env-file d
 拖拽调整节点日期、节点依赖、审批流、工时、Excel 导入导出、邮件/企业微信推送。仅保留 `NotificationChannel` 接口与模板版本化作为扩展点。
 
 ## 版本记录
+
+### v0.1.9
+
+- 修复开发模式下登录后界面白屏：`define` 只在构建期替换，开发服务器不会替换 `.vue` 里的标识符，版本号经 `virtual:pms-version` 虚拟模块注入，开发与构建行为一致
+- 主题菜单移除重复的「浅色模式 / 深色模式」两项，明暗切换统一由日/月按钮负责
+- `start.ps1` / `start.sh` 增加 docker 可用性与引擎状态检查：Docker Desktop 安装或更新后旧终端 PATH 未刷新时，自动回退到常见安装路径，并给出明确提示，不再直接抛 `CommandNotFoundException`
+- `start.ps1` 在 compose 失败时以非 0 退出码结束，不再出现「报错但显示成功」
 
 ### v0.1.8
 

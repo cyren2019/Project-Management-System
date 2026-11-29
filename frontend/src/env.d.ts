@@ -1,6 +1,9 @@
 /// <reference types="vite/client" />
 
-declare const __APP_VERSION__: string
+declare module 'virtual:pms-version' {
+  const version: string
+  export default version
+}
 
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'

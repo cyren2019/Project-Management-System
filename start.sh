@@ -2,6 +2,11 @@
 set -eu
 cd "$(dirname "$0")"
 
+if ! command -v docker >/dev/null 2>&1; then
+  echo "未找到 docker 命令，请先安装并启动 Docker Desktop / Docker Engine。" >&2
+  exit 1
+fi
+
 # 默认只启动，不重建（镜像不存在时 Compose 会自动构建）。
 # 代码改动后需要重建镜像时运行: ./start.sh --build
 if [ "${1:-}" = "--build" ]; then

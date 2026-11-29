@@ -77,8 +77,6 @@
               {{ themeLabel(item.value) }}
               <el-icon v-if="theme.theme === item.value" class="pms-swatch-check"><Check /></el-icon>
             </el-dropdown-item>
-            <el-dropdown-item divided command="light">{{ t('app.lightMode') }}</el-dropdown-item>
-            <el-dropdown-item command="dark">{{ t('app.darkMode') }}</el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
@@ -190,10 +188,6 @@ function onLocaleCommand(command: string) {
 }
 
 function onThemeCommand(command: string) {
-  if (command === 'light' || command === 'dark') {
-    theme.setMode(command)
-    return
-  }
   theme.setTheme(command as ThemeName)
 }
 

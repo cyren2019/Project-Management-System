@@ -9,8 +9,6 @@ const enUS: MessageSchema = {
     latestVersion: 'v{version} is available',
     currentVersion: 'Current version v{version}',
     theme: 'Theme',
-    lightMode: 'Light',
-    darkMode: 'Dark',
     switchToLight: 'Switch to light',
     switchToDark: 'Switch to dark',
     language: 'Language',
